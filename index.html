@@ -653,7 +653,7 @@ body.dragover::after{content:'Şarkıları bırakın';position:fixed;inset:12px;
 <div class="bg"></div>
 <div id="app">
   <div class="appheader">
-    <span class="appname">S-Müzik Çalar<span class="appver" id="appVer">Pro 2.44</span></span>
+    <span class="appname">S-Müzik Çalar<span class="appver" id="appVer">Pro 2.45</span></span>
     <span class="appcopy">©sebasmobil &nbsp;<a href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer" style="color:inherit;font-size:0.8em;opacity:0.75;text-decoration:none;">AGPL v3.0</a></span>
     <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Tema">🌙</button>
   </div>
@@ -1019,7 +1019,7 @@ aud.addEventListener('error', () => {
 });
 
 // ── VERSİYON & DEPOLAMA ANAHTARLARI
-const APP_VER   = 'Pro 2.44';      // Ekranda görünen sürüm — yeni sürümde yalnızca burayı güncelle
+const APP_VER   = 'Pro 2.45';      // Ekranda görünen sürüm — yeni sürümde yalnızca burayı güncelle
 const STORE_VER = 'Pro 1.7';      // Depolama anahtarı etiketi — SABİT. Değiştirilirse çalma listeleri/ayarlar sıfırlanır
 const DB_NAME   = 'mzk_pro_1_7';  // IndexedDB adı — SABİT. Değiştirilirse şarkılar yeni boş veritabanına düşer
 const DB_VER  = 1;
@@ -3901,5 +3901,82 @@ document.getElementById('backupFile').addEventListener('change',e=>{const f=e.ta
 syncThemeAuto();syncReshuf();syncSleepMode();syncAutoRes();
 if(sleepMode==='clock'&&sleepDaily)startSleep(true);
 </script>
+<!-- SBM-BRIDGE:BEGIN v1 (ortak tema köprüsü) -->
+<script>
+(function(){
+  if(window.SBMB)return;
+  var KT='sbm_theme',KC='sbm_color',KH='sbm_color_custom';
+  var ACC={blue:['#5b8eff','#3a6ef5'],rose:['#ff6b9d','#e11d78'],amber:['#f59e0b','#d97706'],green:['#10b981','#059669'],purple:['#a855f7','#9333ea'],cyan:['#22d3ee','#0891b2'],orange:['#fb923c','#ea580c'],mono:['#e2e8f0','#334155']};
+  var mq=null;try{mq=window.matchMedia('(prefers-color-scheme: dark)');}catch(e){}
+  function sys(){return mq?(mq.matches?'dark':'light'):'dark';}
+  function ls(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function lsw(k,v){try{localStorage.setItem(k,v);}catch(e){}}
+  function explicit(){var s=ls(KT);return(s==='light'||s==='dark')?s:null;}
+  function shared(){return explicit()||sys();}
+  function h2r(h){var n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];}
+  function r2h(a){return'#'+a.map(function(v){return Math.round(Math.max(0,Math.min(255,v))).toString(16).padStart(2,'0');}).join('');}
+  function lum(a){function f(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);}return 0.2126*f(a[0])+0.7152*f(a[1])+0.0722*f(a[2]);}
+  function mix(a,b,t){return[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
+  function fit(rgb,light){var i=0;while(i++<40){var L=lum(rgb);if(light&&L>0.28)rgb=mix(rgb,[0,0,0],0.06);else if(!light&&L<0.12)rgb=mix(rgb,[255,255,255],0.06);else break;}return rgb;}
+  function accentInfo(light){
+    var c=ls(KC);if(!c)return null;
+    var hex;
+    if(c==='custom'){hex=ls(KH);if(!/^#[0-9a-f]{6}$/i.test(hex||''))return null;}
+    else if(ACC[c])hex=ACC[c][light?1:0];else return null;
+    var rgb=fit(h2r(hex),light);hex=r2h(rgb);
+    return{hex:hex,hex2:r2h(mix(rgb,light?[0,0,0]:[255,255,255],0.18)),on:lum(rgb)>0.4?'#0b0e17':'#ffffff',rgb:rgb.map(Math.round).join(',')};
+  }
+  function setVars(map,a){
+    var st=document.documentElement.style;
+    for(var k in map){
+      if(!a){st.removeProperty(k);continue;}
+      st.setProperty(k,map[k].replace('{h}',a.hex).replace('{h2}',a.hex2).replace('{on}',a.on).replace('{rgb}',a.rgb));
+    }
+  }
+  window.SBMB={
+    sys:sys,
+    hook:function(cfg){
+      var last=null;
+      function cur(){try{var v=cfg.get();return(v==='light'||v==='dark')?v:null;}catch(e){return null;}}
+      function applyAccent(){
+        if(!cfg.vars)return;
+        var light=(cur()||shared())==='light';
+        setVars(cfg.vars,accentInfo(light));
+      }
+      function pull(){
+        var want=shared(),c=cur();
+        if(c!==want){try{cfg.set(want);}catch(e){}}
+        last=cur();applyAccent();
+      }
+      function push(){
+        var c=cur();
+        if(c===null||c===last)return;
+        last=c;
+        if(shared()!==c)lsw(KT,c);
+        applyAccent();
+      }
+      function start(){
+        if(explicit())pull();else{last=cur();applyAccent();}
+        try{
+          var mo=new MutationObserver(push);
+          mo.observe(document.documentElement,{attributes:true});
+          if(document.body)mo.observe(document.body,{attributes:true});
+        }catch(e){}
+      }
+      if(cfg.immediate&&explicit()){try{cfg.set(shared());}catch(e){}}
+      if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();
+      window.addEventListener('load',function(){if(explicit())pull();else applyAccent();});
+      window.addEventListener('storage',function(e){
+        if(e.key===null||e.key===KT||e.key===KC||e.key===KH)pull();
+      });
+      if(mq){var f=function(){if(!explicit()){last=cur();applyAccent();}};if(mq.addEventListener)mq.addEventListener('change',f);}
+      setInterval(push,1500);
+    }
+  };
+})();
+
+try{SBMB.hook({get:function(){return document.documentElement.classList.contains('light')?'light':'dark'},set:function(m){themeAuto=false;lsSet('smzk_themeauto','0');syncThemeAuto();setTheme(m,true)}});}catch(e){}
+</script>
+<!-- SBM-BRIDGE:END -->
 </body>
 </html>
