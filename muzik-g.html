@@ -59,6 +59,8 @@
 
     input[type="text"],
     input[type="search"],
+    input[type="number"],
+    input[type="time"],
     textarea,
     select {
       font-size: 16px !important;
@@ -179,8 +181,11 @@
     /* Tab Content Area */
     .tab-viewport {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
+      overflow-x: hidden;
       padding: 16px;
+      -webkit-overflow-scrolling: touch;
     }
 
     .tab-pane {
@@ -191,7 +196,6 @@
       display: flex;
       flex-direction: column;
       gap: 16px;
-      overflow-x: hidden;
     }
 
     /* Dedicated Player Tab */
@@ -360,6 +364,16 @@
       border-color: var(--accent);
       background: var(--accent-soft);
       color: var(--accent);
+    }
+    #sleepQuickBtn.active::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
     }
 
     .repeat-one-badge {
@@ -981,6 +995,9 @@
 
     /* Bottom Tab Bar */
     .bottom-tabs {
+      flex-shrink: 0;
+      position: relative;
+      z-index: 20;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       background: var(--bg-elev);
@@ -1005,6 +1022,72 @@
     }
 
     /* Modal */
+    .vis-off-pill {
+      font-size: 11px;
+      color: var(--text-muted);
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px dashed var(--border);
+      background: var(--bg-elev);
+    }
+
+    .fs-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 85;
+      background: radial-gradient(circle at 50% 25%, var(--accent-soft), var(--bg) 70%);
+      background-color: var(--bg);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(28px + env(safe-area-inset-top, 0px)) 24px calc(28px + env(safe-area-inset-bottom, 0px));
+      gap: 20px;
+      text-align: center;
+    }
+    .fs-overlay.open { display: flex; }
+    .fs-close-btn {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top, 0px));
+      right: 16px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(128, 128, 128, 0.18);
+      color: var(--text);
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+    }
+    .fs-art {
+      width: min(320px, 78vw);
+      aspect-ratio: 1 / 1;
+      border-radius: 26px;
+      overflow: hidden;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
+      border: 1px solid var(--border);
+    }
+    .fs-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .fs-progress-wrap {
+      width: min(320px, 78vw);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .fs-bar-bg {
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .fs-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      border-radius: 999px;
+    }
+
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1030,13 +1113,25 @@
       gap: 14px;
     }
 
-    .modal input[type="text"] {
+    .modal input[type="text"],
+    .modal input[type="number"],
+    .modal input[type="time"],
+    #sleepCustomMins,
+    #sleepClockTime {
       width: 100%;
       padding: 10px 12px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--bg-card);
+      color: var(--text);
       outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .modal input::placeholder,
+    #sleepCustomMins::placeholder {
+      color: var(--text-muted);
+      opacity: 0.85;
     }
 
     /* Top Toast */
@@ -1085,7 +1180,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.0</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.5</span></div>
         </div>
       </div>
 
@@ -1108,6 +1203,7 @@
           </div>
 
           <canvas id="mainVisualizer" class="visualizer-canvas" width="600" height="84"></canvas>
+          <button id="visOffPill" type="button" class="vis-off-pill hidden">Animasyon Kapalı • Açmak için dokun</button>
 
           <div class="player-meta">
             <div class="player-meta-text">
@@ -1158,12 +1254,16 @@
             <input id="volumeBar" type="range" min="0" max="1" step="0.01" value="0.9" />
           </div>
 
-          <div class="player-utility-row">
+          <div class="player-utility-row" style="gap:12px;">
             <button id="shuffleBtn" class="ctrl-btn util-pill-btn" title="Karıştır (S)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
             </button>
 
-            <!-- Tiny Compact A-B Pill -->
+            <button id="repeatBtn" class="ctrl-btn util-pill-btn" title="Tekrar Modu (L)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              <span class="repeat-one-badge">1</span>
+            </button>
+
             <div id="abStudio" class="ab-studio" title="A-B Döngü Ayarları">
               <div id="abHead" class="ab-head">
                 <strong style="font-size:12px;letter-spacing:0.02em;">A-B</strong>
@@ -1173,9 +1273,12 @@
               </div>
             </div>
 
-            <button id="repeatBtn" class="ctrl-btn util-pill-btn" title="Tekrar Modu (L)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-              <span class="repeat-one-badge">1</span>
+            <button id="sleepQuickBtn" class="ctrl-btn util-pill-btn" title="Uyku Zamanlayıcısı">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+
+            <button id="fullScreenViewBtn" class="ctrl-btn util-pill-btn" title="Tam Ekran Paylaşım Görünümü">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
             </button>
           </div>
         </div>
@@ -1191,9 +1294,29 @@
           <button id="addFilesBtn" class="btn-primary">Müzik Ekle</button>
         </div>
 
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <div id="libSortWrap" class="sort-icon-btn" title="Sırala" style="width:40px;height:40px;border-radius:12px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+        <div id="filterPills" class="lib-segmented">
+          <button class="seg-btn active" data-view="all">
+            <span class="seg-label">Tümü</span>
+            <span id="countAll" style="font-size:11px;opacity:0.85;">0</span>
+          </button>
+          <button class="seg-btn" data-view="favorites">
+            <span class="seg-label">Favoriler</span>
+            <span id="countFav" style="font-size:11px;opacity:0.85;">0</span>
+          </button>
+          <button class="seg-btn" data-view="queue">
+            <span class="seg-label">Sıra</span>
+            <span id="countQueue" style="font-size:11px;opacity:0.85;">0</span>
+          </button>
+          <button id="openPlaylistsBtn" class="seg-btn" type="button" title="Çalma Listeleri">
+            <span id="playlistTabLabel" class="seg-label">Listeler</span>
+          </button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button id="playAllBtn" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Tümünü Çal</button>
+          <button id="shuffleAllBtn" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Karışık Çal</button>
+          <div id="libSortWrap" class="sort-icon-btn" title="Sırala">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
               <line x1="4" y1="6" x2="14" y2="6"/><line x1="4" y1="12" x2="11" y2="12"/><line x1="4" y1="18" x2="8" y2="18"/>
               <polyline points="15 15 18 18 21 15"/><line x1="18" y1="6" x2="18" y2="18"/>
             </svg>
@@ -1207,28 +1330,6 @@
               <option value="duration_desc">Süre (Uzun → Kısa)</option>
             </select>
           </div>
-          <div id="filterPills" class="lib-segmented" style="flex:1;min-width:0;">
-            <button class="seg-btn active" data-view="all">
-              <span class="seg-label">Tümü</span>
-              <span id="countAll" style="font-size:11px;opacity:0.85;">0</span>
-            </button>
-            <button class="seg-btn" data-view="favorites">
-              <span class="seg-label">Favoriler</span>
-              <span id="countFav" style="font-size:11px;opacity:0.85;">0</span>
-            </button>
-            <button class="seg-btn" data-view="queue">
-              <span class="seg-label">Sıra</span>
-              <span id="countQueue" style="font-size:11px;opacity:0.85;">0</span>
-            </button>
-            <button id="openPlaylistsBtn" class="seg-btn" type="button" title="Çalma Listeleri">
-              <span id="playlistTabLabel" class="seg-label">Listeler</span>
-            </button>
-          </div>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-          <button id="playAllBtn" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Tümünü Çal</button>
-          <button id="shuffleAllBtn" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Karışık Çal</button>
           <button id="deletePlaylistBtn" class="btn-secondary hidden" style="padding:7px 12px;font-size:12px;color:var(--danger);">Listeyi Sil</button>
         </div>
 
@@ -1291,7 +1392,10 @@
         <div class="card">
           <div class="card-title">
             <span>Uyku Zamanlayıcısı</span>
-            <span id="sleepCountdown" style="font-size:13px;color:var(--accent);">Kapalı</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="sleepCountdown" style="font-size:13px;font-weight:600;color:var(--accent);">Kapalı</span>
+              <button id="sleepCancelBtn" type="button" class="btn-primary hidden" style="padding:4px 10px;font-size:12px;">İptal Et</button>
+            </div>
           </div>
           <div class="preset-chips">
             <button class="chip sleep-btn" data-min="5">5 dk</button>
@@ -1300,7 +1404,16 @@
             <button class="chip sleep-btn" data-min="45">45 dk</button>
             <button class="chip sleep-btn" data-min="60">60 dk</button>
             <button class="chip sleep-btn" data-min="end">Şarkı Bitince</button>
-            <button class="chip sleep-btn" data-min="0" style="color:var(--danger);">İptal</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
+            <div style="display:flex;gap:6px;min-width:0;">
+              <input id="sleepCustomMins" type="number" min="1" max="720" placeholder="Dk (örn: 25)" style="flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);" />
+              <button id="sleepCustomBtn" type="button" class="btn-secondary" style="flex-shrink:0;padding:7px 10px;">Kur</button>
+            </div>
+            <div style="display:flex;gap:6px;min-width:0;">
+              <input id="sleepClockTime" type="time" aria-label="Bitiş Saati" style="flex:1;min-width:0;padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg-card);" />
+              <button id="sleepClockBtn" type="button" class="btn-secondary" style="flex-shrink:0;padding:7px 10px;">Saat</button>
+            </div>
           </div>
         </div>
 
@@ -1311,6 +1424,7 @@
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             <button id="refreshMsBtn" class="btn-secondary">Kilit Ekranını Yenile</button>
+            <button id="copyDiagBtn" class="btn-secondary">Teşhis Raporu Kopyala</button>
             <button id="clearStorageBtn" class="btn-secondary" style="color:var(--danger);">Tüm Verileri Sıfırla</button>
           </div>
         </div>
@@ -1425,7 +1539,7 @@
         </div>
         <div style="display:flex;gap:6px;">
           <button id="saveABBtn" class="btn-secondary" style="padding:6px 10px;font-size:12px;">Kaydet</button>
-          <button id="clearABBtn" class="btn-secondary" style="padding:6px 10px;font-size:12px;color:var(--danger);">Sıfırla</button>
+          <button id="clearABBtn" class="btn-secondary hidden" style="padding:6px 10px;font-size:12px;color:var(--danger);">Döngüyü İptal Et</button>
         </div>
       </div>
 
@@ -1438,7 +1552,10 @@
     <div class="ab-modal-card" style="max-width:560px;">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
         <strong style="font-size:16px;">Animasyon Seç (32 Canlı Önizleme)</strong>
-        <button id="visCloseModalBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Kapat</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="visDisableBtn" type="button" class="btn-secondary" style="padding:6px 10px;font-size:12px;color:var(--danger);">Animasyonu Kapat</button>
+          <button id="visCloseModalBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Kapat</button>
+        </div>
       </div>
       <div id="visPreviewGrid" class="vis-grid"></div>
     </div>
@@ -1452,6 +1569,24 @@
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button id="modalCancel" class="btn-secondary">İptal</button>
         <button id="modalConfirm" class="btn-primary">Onayla</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fullscreen Share / Screenshot View -->
+  <div id="fsOverlay" class="fs-overlay">
+    <div class="fs-art">
+      <img id="fsArtImg" src="" alt="Albüm Kapağı" />
+    </div>
+    <div style="max-width:340px;">
+      <div id="fsTitle" style="font-size:21px;font-weight:700;letter-spacing:-0.02em;margin-bottom:4px;">Şarkı Seçilmedi</div>
+      <div id="fsArtist" style="font-size:14px;color:var(--text-muted);">Müzik Çalar</div>
+    </div>
+    <div class="fs-progress-wrap">
+      <div class="fs-bar-bg"><div id="fsBarFill" class="fs-bar-fill"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;">
+        <span id="fsCurTime">0:00</span>
+        <span id="fsDurTime">0:00</span>
       </div>
     </div>
   </div>
@@ -1747,6 +1882,7 @@
         theme: safeLS.get('ritim_theme', 'system'),
         accentColor: safeLS.get('ritim_accent', '#0ea5e9'),
         visMode: safeLS.get('ritim_vis', 0),
+        visEnabled: safeLS.get('ritim_vis_enabled', true),
         eqEnabled: false,
         liveAudioAnalysis: safeLS.get('ritim_live_fft_v2', false),
         eqPreset: 'Düz',
@@ -1937,6 +2073,7 @@
           root.setProperty('--border', 'rgba(255, 255, 255, 0.09)');
         }
 
+        document.documentElement.style.colorScheme = resolved === 'light' ? 'light' : 'dark';
         const metaTheme = document.querySelector('meta[name="theme-color"]');
         if (metaTheme) metaTheme.setAttribute('content', resolved === 'light' ? '#f4f6fb' : '#0b0d14');
 
@@ -1950,6 +2087,16 @@
         });
       }
 
+      // ---------- Background Audio Diagnostics ----------
+      const diagLog = [];
+      function logDiag(ev, extra = '') {
+        const ts = new Date().toLocaleTimeString('tr-TR', { hour12: false });
+        const line = `[${ts}] ${ev} | vis=${document.visibilityState} | paused=${audio.paused} | t=${(audio.currentTime || 0).toFixed(1)}s | rs=${audio.readyState} | ns=${audio.networkState} | kaPaused=${$('keepAliveAudio').paused} | fft=${state.liveAudioAnalysis} | ctx=${audioCtx ? audioCtx.state : 'none'}${extra ? ' | ' + extra : ''}`;
+        diagLog.push(line);
+        if (diagLog.length > 80) diagLog.shift();
+      }
+      document.addEventListener('visibilitychange', () => logDiag('visibilitychange'));
+
       // ---------- Media Session API ----------
       function registerMediaSessionHandlers() {
         if (!('mediaSession' in navigator)) return;
@@ -1959,9 +2106,14 @@
           previoustrack: () => { prevTrack(); },
           nexttrack: () => { nextTrack(false); },
           seekto: (d) => {
-            if (typeof d.seekTime === 'number' && isFinite(audio.duration)) {
-              audio.currentTime = Math.max(0, Math.min(audio.duration, d.seekTime));
-              updateMediaPositionState();
+            if (typeof d.seekTime === 'number' && isFinite(audio.duration) && audio.duration > 0) {
+              const target = Math.max(0, Math.min(audio.duration, d.seekTime));
+              if (d.fastSeek && typeof audio.fastSeek === 'function') {
+                audio.fastSeek(target);
+              } else {
+                audio.currentTime = target;
+              }
+              updateMediaPositionState(target);
             }
           },
           stop: () => {
@@ -2005,14 +2157,15 @@
         try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {}
       }
 
-      function updateMediaPositionState() {
+      function updateMediaPositionState(overridePos = null) {
         if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
         if (!isFinite(audio.duration) || audio.duration <= 0) return;
+        const pos = overridePos !== null ? overridePos : (audio.currentTime || 0);
         try {
           navigator.mediaSession.setPositionState({
             duration: audio.duration,
             playbackRate: audio.playbackRate || 1,
-            position: Math.min(audio.currentTime || 0, audio.duration)
+            position: Math.max(0, Math.min(pos, audio.duration))
           });
         } catch {}
       }
@@ -2037,12 +2190,44 @@
         try { track._cachedUrl = URL.createObjectURL(getSafeBlob(track)); } catch {}
       }
 
-      function playAudio(isRetry = false) {
-        if (!getCurrentTrack()) {
+      let pendingRestoreTime = null;
+      let lastPosSaveAt = 0;
+
+      function savePlaybackSnapshot(force = false) {
+        const now = Date.now();
+        if (!force && now - lastPosSaveAt < 2000) return;
+        lastPosSaveAt = now;
+        const tr = getCurrentTrack();
+        if (tr) safeLS.set('ritim_last_track_id', tr.id);
+        if (isFinite(audio.currentTime)) safeLS.set('ritim_last_time', audio.currentTime);
+        safeLS.set('ritim_last_lib_view', state.libView);
+        safeLS.set('ritim_last_playlist_id', state.activePlaylistId || '');
+        safeLS.set('ritim_last_queue_ids', state.queue.map(t => t.id));
+      }
+
+      async function playAudio(isRetry = false) {
+        const cur = getCurrentTrack();
+        if (!cur) {
           if (state.tracks.length > 0) setQueueAndPlay(state.tracks, 0);
           else toast('Önce müzik ekleyin');
           return;
         }
+        if (audio.error || !audio.src || audio.networkState === 3) {
+          if (cur.dataUrl) {
+            audio.src = cur.dataUrl;
+          } else {
+            try {
+              cur._cachedUrl = URL.createObjectURL(getSafeBlob(cur));
+              audio.src = cur._cachedUrl;
+            } catch {}
+          }
+          audio.load();
+        }
+        if (audio.ended || (isFinite(audio.duration) && audio.duration > 0 && audio.currentTime >= audio.duration - 0.15)) {
+          audio.currentTime = 0;
+          crossfadeTriggeredForTrack = false;
+        }
+        if (!fadeInTimer) applyOutputVolume(state.muted ? 0 : state.volume);
         pendingAutoPlay = true;
         if (state.liveAudioAnalysis && !audioCtx) ensureWebAudio();
         if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
@@ -2054,7 +2239,7 @@
           updateMediaPlaybackState();
           updateMediaPositionState();
         }).catch(() => {
-          if (!isRetry) setTimeout(() => playAudio(true), 200);
+          if (!isRetry) setTimeout(() => playAudio(true), 220);
           else toast('Oynatma başlatılamadı, tekrar dokunun');
         });
       }
@@ -2065,6 +2250,7 @@
         keepAlive.pause();
         updatePlayIcons();
         updateMediaPlaybackState();
+        savePlaybackSnapshot(true);
       }
 
       function togglePlay() {
@@ -2100,6 +2286,7 @@
         if (!withFadeIn) applyOutputVolume(state.muted ? 0 : state.volume);
         renderABUI();
 
+        pendingAutoPlay = false;
         const track = state.queue[idx];
         if (track.dataUrl) {
           audio.src = track.dataUrl;
@@ -2108,6 +2295,7 @@
           audio.src = track._cachedUrl || URL.createObjectURL(getSafeBlob(track));
         }
         audio.playbackRate = state.speed;
+        savePlaybackSnapshot(true);
         const nextIdx = (idx + 1) % state.queue.length;
         if (state.queue[nextIdx]) prewarmTrackUrl(state.queue[nextIdx]);
 
@@ -2210,6 +2398,22 @@
       audio.addEventListener('loadedmetadata', () => {
         $('durationLabel').textContent = fmtTime(audio.duration);
         $('abModalDur').textContent = fmtTime(audio.duration);
+        if (pendingRestoreTime !== null && isFinite(audio.duration) && audio.duration > 2) {
+          const t = Math.max(0, Math.min(pendingRestoreTime, audio.duration - 1.5));
+          audio.currentTime = t;
+          $('seekBar').value = (t / audio.duration) * 100;
+          $('currentTimeLabel').textContent = fmtTime(t);
+          pendingRestoreTime = null;
+        }
+        updateMediaPositionState();
+      });
+
+      audio.addEventListener('seeked', () => {
+        updateMediaPositionState();
+        savePlaybackSnapshot(true);
+      });
+
+      audio.addEventListener('ratechange', () => {
         updateMediaPositionState();
       });
 
@@ -2219,9 +2423,16 @@
         $('currentTimeLabel').textContent = fmtTime(audio.currentTime);
         $('abLiveTime').textContent = fmtTimePrecise(audio.currentTime);
         $('abPlayhead').style.left = `${(audio.currentTime / audio.duration) * 100}%`;
+        if ($('fsOverlay').classList.contains('open')) {
+          $('fsBarFill').style.width = `${(audio.currentTime / audio.duration) * 100}%`;
+          $('fsCurTime').textContent = fmtTime(audio.currentTime);
+          $('fsDurTime').textContent = fmtTime(audio.duration);
+        }
 
         const abActive = state.abLoop.enabled && state.abLoop.a !== null && state.abLoop.b !== null;
-        if (state.crossfadeSec > 0 && !audio.paused && !abActive && state.sleepTimer.mode !== 'end' && audio.duration > state.crossfadeSec + 2) {
+        savePlaybackSnapshot(false);
+        if (Math.floor(audio.currentTime) % 5 === 0) updateMediaPositionState();
+        if (state.crossfadeSec > 0 && !audio.paused && audio.currentTime > 1 && !abActive && state.sleepTimer.mode !== 'end' && audio.duration > state.crossfadeSec + 2) {
           const remaining = audio.duration - audio.currentTime;
           if (remaining > 0 && remaining <= state.crossfadeSec) {
             cancelFadeIn();
@@ -2238,7 +2449,10 @@
         }
       });
 
+      audio.addEventListener('stalled', () => logDiag('audio:stalled'));
+      audio.addEventListener('waiting', () => logDiag('audio:waiting'));
       audio.addEventListener('ended', () => {
+        logDiag('audio:ended');
         if (state.sleepTimer.mode === 'end') {
           clearSleepTimer();
           pauseAudio();
@@ -2252,6 +2466,7 @@
       });
 
       audio.addEventListener('play', () => {
+        logDiag('audio:play');
         updatePlayIcons();
         registerMediaSessionHandlers();
         updateMediaPlaybackState();
@@ -2259,6 +2474,7 @@
       });
 
       audio.addEventListener('pause', () => {
+        logDiag('audio:pause');
         updatePlayIcons();
         updateMediaPlaybackState();
       });
@@ -2366,6 +2582,8 @@
         });
         renderPlaylistsPills();
         $('deletePlaylistBtn').classList.toggle('hidden', state.libView !== 'playlist');
+        safeLS.set('ritim_last_lib_view', state.libView);
+        safeLS.set('ritim_last_playlist_id', state.activePlaylistId || '');
       }
 
       function openPlaylistsModal() {
@@ -2459,7 +2677,7 @@
         container.innerHTML = '';
 
         if (!list.length) {
-          container.innerHTML = '<div style="padding:28px;text-align:center;color:var(--text-muted);background:var(--bg-elev);border-radius:12px;">Bu görünümde şarkı yok. Müzik Ekle ile şarkı yükleyebilirsiniz.</div>';
+          container.innerHTML = '<div style="padding:28px;text-align:center;color:var(--text-muted);background:var(--bg-elev);border-radius:12px;">Bu görünümde şarkı yok. Müzik Ekle butonunu kullanabilir veya ses dosyalarını buraya sürükleyip bırakabilirsin.</div>';
           return;
         }
 
@@ -2634,6 +2852,7 @@
         const tog = $('abToggleBtn');
         tog.classList.toggle('hidden', a === null || b === null);
         tog.textContent = enabled ? '❚❚' : '▶';
+        $('clearABBtn').classList.toggle('hidden', a === null && b === null && !enabled);
 
         const statusEl = $('abStatusText');
         if (a !== null && b !== null) {
@@ -2761,7 +2980,17 @@
         'Işık Küreleri', 'Sismograf', 'Siber Izgara', 'Otomatik Karışık'
       ];
 
+      function applyVisVisibility() {
+        const cv = $('mainVisualizer');
+        const pill = $('visOffPill');
+        if (cv) cv.classList.toggle('hidden', !state.visEnabled);
+        if (pill) pill.classList.toggle('hidden', state.visEnabled);
+      }
+
       function setVisMode(idx, showToast = true) {
+        state.visEnabled = true;
+        safeLS.set('ritim_vis_enabled', true);
+        applyVisVisibility();
         state.visMode = ((idx % VIS_NAMES.length) + VIS_NAMES.length) % VIS_NAMES.length;
         safeLS.set('ritim_vis', state.visMode);
         if (showToast) toast(`${state.visMode + 1}/${VIS_NAMES.length} • ${VIS_NAMES[state.visMode]}`);
@@ -2775,30 +3004,45 @@
       const barSpeeds = Array.from({ length: 48 }, (_, i) => 1.7 + ((i * 37) % 19) * 0.23);
       const barOffsets = Array.from({ length: 48 }, (_, i) => ((i * 53) % 31) * 0.41);
 
+      function getBeatProfile(isPlaying) {
+        if (!isPlaying) return { kick: 0.06, snare: 0.06, hat: 0.06 };
+        const t = (audio && isFinite(audio.currentTime) && !audio.paused) ? audio.currentTime : (visPhase * 0.4);
+        const beatPos = (t * 2.05) % 2;
+        const kick = Math.exp(-Math.pow((beatPos % 1) * 5.5, 2));
+        const snare = Math.exp(-Math.pow(((beatPos + 0.5) % 1) * 6.5, 2));
+        const hat = 0.25 + 0.75 * Math.pow(Math.abs(Math.sin(t * 12.8)), 3);
+        return { kick, snare, hat };
+      }
+
       function getEnergy(i, total, freqData, isPlaying) {
         if (freqData) {
           const ratio = i / Math.max(1, total - 1);
           const bin = Math.min(freqData.length - 1, Math.max(1, Math.floor(Math.pow(ratio, 1.45) * 62) + 1));
           const v = freqData[bin] / 255;
-          return Math.max(0.05, Math.pow(v, 0.85));
+          return Math.max(0.05, Math.pow(v, 0.8));
         }
         const idx = i % 48;
         if (!isPlaying) {
-          barLevels[idx] = Math.max(0.06, barLevels[idx] * 0.88);
+          barLevels[idx] = Math.max(0.05, barLevels[idx] * 0.84);
           return barLevels[idx];
         }
-        // Stationary in-place bouncing bars (no horizontal scrolling wave)
-        const beat = Math.pow(Math.max(0, Math.sin(visPhase * 1.6)), 4);
-        const raw = Math.abs(Math.sin(visPhase * barSpeeds[idx] + barOffsets[idx]) * Math.cos(visPhase * (barSpeeds[idx] * 0.47) + barOffsets[idx] * 1.7));
-        const target = Math.min(1, 0.12 + raw * 0.68 + (idx < 10 ? beat * 0.32 : beat * 0.12));
-        barLevels[idx] = target > barLevels[idx] ? target : barLevels[idx] * 0.86 + target * 0.14;
+        const { kick, snare, hat } = getBeatProfile(true);
+        const ratio = i / Math.max(1, total - 1);
+        const bandDrive = ratio < 0.32 ? kick * 0.95 : ratio < 0.68 ? (snare * 0.85 + kick * 0.25) : (hat * 0.75 + snare * 0.3);
+        const harmonic = Math.abs(Math.sin(visPhase * barSpeeds[idx] * 0.85 + barOffsets[idx]));
+        const target = Math.min(1, 0.08 + bandDrive * 0.76 + harmonic * 0.22);
+        barLevels[idx] = target > barLevels[idx] ? (barLevels[idx] * 0.35 + target * 0.65) : (barLevels[idx] * 0.80 + target * 0.20);
         return barLevels[idx];
       }
 
       function getBandLevels(freqData, isPlaying) {
         if (!freqData) {
-          const e = isPlaying ? 0.5 : 0.08;
-          return { bass: e, vocal: e, treble: e };
+          const { kick, snare, hat } = getBeatProfile(isPlaying);
+          return {
+            bass: Math.max(0.06, kick),
+            vocal: Math.max(0.06, snare),
+            treble: Math.max(0.06, hat)
+          };
         }
         const avg = (a, b) => {
           let sum = 0;
@@ -3124,11 +3368,35 @@
       }
 
       // ---------- Sleep Timer ----------
+      function syncSleepUI(text, isActive) {
+        $('sleepCountdown').textContent = text;
+        $('sleepCancelBtn').classList.toggle('hidden', !isActive);
+        $('sleepQuickBtn').classList.toggle('active', isActive);
+        const mStatus = $('sleepModalStatus');
+        const mCancel = $('sleepModalCancelBtn');
+        if (mStatus) mStatus.textContent = text;
+        if (mCancel) mCancel.classList.toggle('hidden', !isActive);
+      }
+
       function clearSleepTimer() {
         if (state.sleepTimer.interval) clearInterval(state.sleepTimer.interval);
         state.sleepTimer = { mode: null, endAt: 0, interval: null };
-        audio.volume = state.muted ? 0 : state.volume;
-        $('sleepCountdown').textContent = 'Kapalı';
+        applyOutputVolume(state.muted ? 0 : state.volume);
+        syncSleepUI('Kapalı', false);
+      }
+
+      function startSleepCountdown(endAtMs, labelPrefix = '') {
+        state.sleepTimer.mode = 'time';
+        state.sleepTimer.endAt = endAtMs;
+        const tick = () => {
+          const rem = Math.max(0, state.sleepTimer.endAt - Date.now());
+          const s = Math.ceil(rem / 1000);
+          syncSleepUI(labelPrefix ? `${labelPrefix} (${fmtTime(s)})` : fmtTime(s), true);
+          if (s <= 8 && s > 0 && !state.muted) applyOutputVolume(state.volume * (s / 8));
+          if (rem <= 0) { clearSleepTimer(); pauseAudio(); toast('Uyku zamanlayıcısı tamamlandı'); }
+        };
+        tick();
+        state.sleepTimer.interval = setInterval(tick, 500);
       }
 
       function setSleepTimer(val) {
@@ -3136,21 +3404,81 @@
         if (val === '0') { toast('Uyku zamanlayıcısı iptal edildi'); return; }
         if (val === 'end') {
           state.sleepTimer.mode = 'end';
-          $('sleepCountdown').textContent = 'Şarkı bitince';
+          syncSleepUI('Şarkı bitince', true);
           toast('Şarkı bitince durdurulacak');
           return;
         }
         const mins = Number(val);
-        state.sleepTimer.mode = 'time';
-        state.sleepTimer.endAt = Date.now() + mins * 60000;
-        state.sleepTimer.interval = setInterval(() => {
-          const rem = Math.max(0, state.sleepTimer.endAt - Date.now());
-          const s = Math.ceil(rem / 1000);
-          $('sleepCountdown').textContent = fmtTime(s);
-          if (s <= 8 && s > 0 && !state.muted) audio.volume = state.volume * (s / 8);
-          if (rem <= 0) { clearSleepTimer(); pauseAudio(); toast('Uyku zamanlayıcısı tamamlandı'); }
-        }, 500);
+        if (!isFinite(mins) || mins <= 0) { toast('Geçerli bir dakika girin'); return; }
+        startSleepCountdown(Date.now() + mins * 60000);
         toast(`${mins} dakika ayarlandı`);
+      }
+
+      function openSleepModal() {
+        const curText = $('sleepCountdown').textContent || 'Kapalı';
+        const isActive = state.sleepTimer.mode !== null;
+        openModal(
+          'Uyku Zamanlayıcısı',
+          `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-card);border:1px solid var(--border);margin-bottom:12px;">
+            <span style="font-size:13px;color:var(--text-muted);">Durum: <strong id="sleepModalStatus" style="color:var(--accent);">${escapeHtml(curText)}</strong></span>
+            <button id="sleepModalCancelBtn" type="button" class="btn-primary ${isActive ? '' : 'hidden'}" style="padding:5px 10px;font-size:12px;">İptal Et</button>
+          </div>
+          <div class="preset-chips" style="margin-bottom:12px;">
+            <button type="button" class="chip sleep-modal-btn" data-min="5">5 dk</button>
+            <button type="button" class="chip sleep-modal-btn" data-min="15">15 dk</button>
+            <button type="button" class="chip sleep-modal-btn" data-min="30">30 dk</button>
+            <button type="button" class="chip sleep-modal-btn" data-min="45">45 dk</button>
+            <button type="button" class="chip sleep-modal-btn" data-min="60">60 dk</button>
+            <button type="button" class="chip sleep-modal-btn" data-min="end">Şarkı Bitince</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;gap:8px;">
+              <input id="sleepModalCustomMins" type="number" min="1" max="720" placeholder="Özel dakika (örn: 25)" style="flex:1;min-width:0;" />
+              <button id="sleepModalCustomBtn" type="button" class="btn-secondary" style="flex-shrink:0;">Kur</button>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input id="sleepModalClockTime" type="time" aria-label="Bitiş Saati" style="flex:1;min-width:0;" />
+              <button id="sleepModalClockBtn" type="button" class="btn-secondary" style="flex-shrink:0;">Saate Kur</button>
+            </div>
+          </div>`,
+          null,
+          true
+        );
+        document.querySelectorAll('.sleep-modal-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            setSleepTimer(b.dataset.min);
+            $('modalCancel').click();
+          });
+        });
+        $('sleepModalCancelBtn').addEventListener('click', () => {
+          clearSleepTimer();
+          toast('Uyku zamanlayıcısı iptal edildi');
+          $('modalCancel').click();
+        });
+        $('sleepModalCustomBtn').addEventListener('click', () => {
+          const v = Number($('sleepModalCustomMins').value);
+          if (!isFinite(v) || v < 1) { toast('En az 1 dakika girin'); return; }
+          setSleepTimer(String(Math.round(v)));
+          $('modalCancel').click();
+        });
+        $('sleepModalClockBtn').addEventListener('click', () => {
+          const val = $('sleepModalClockTime').value;
+          if (!val) { toast('Bir saat seçin'); return; }
+          setSleepTimerAtClock(val);
+          $('modalCancel').click();
+        });
+      }
+
+      function setSleepTimerAtClock(hhmm) {
+        if (!hhmm || !hhmm.includes(':')) { toast('Bir saat seçin'); return; }
+        const [hh, mm] = hhmm.split(':').map(Number);
+        if (!isFinite(hh) || !isFinite(mm)) return;
+        const now = new Date();
+        const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+        if (target.getTime() <= now.getTime()) target.setDate(target.getDate() + 1);
+        clearSleepTimer();
+        startSleepCountdown(target.getTime(), hhmm);
+        toast(`Saat ${hhmm} için ayarlandı`);
       }
 
       // ---------- Events ----------
@@ -3404,6 +3732,7 @@
         $('clearABBtn').addEventListener('click', () => {
           state.abLoop = { a: null, b: null, enabled: false, count: 0, limit: state.abLoop.limit || 0 };
           renderABUI();
+          toast('A-B döngüsü iptal edildi');
         });
 
         $('liveFftToggle').checked = state.liveAudioAnalysis;
@@ -3440,6 +3769,19 @@
 
         document.querySelectorAll('.sleep-btn').forEach((btn) => {
           btn.addEventListener('click', () => setSleepTimer(btn.dataset.min));
+        });
+        $('sleepQuickBtn').addEventListener('click', openSleepModal);
+        $('sleepCancelBtn').addEventListener('click', () => {
+          clearSleepTimer();
+          toast('Uyku zamanlayıcısı iptal edildi');
+        });
+        $('sleepCustomBtn').addEventListener('click', () => {
+          const v = Number($('sleepCustomMins').value);
+          if (!isFinite(v) || v < 1) { toast('En az 1 dakika girin'); return; }
+          setSleepTimer(String(Math.round(v)));
+        });
+        $('sleepClockBtn').addEventListener('click', () => {
+          setSleepTimerAtClock($('sleepClockTime').value);
         });
 
 
@@ -3521,6 +3863,49 @@
 
         $('mainVisualizer').addEventListener('click', openVisModal);
         $('visCloseModalBtn').addEventListener('click', closeVisModal);
+        $('visOffPill').addEventListener('click', openVisModal);
+        $('visDisableBtn').addEventListener('click', () => {
+          state.visEnabled = false;
+          safeLS.set('ritim_vis_enabled', false);
+          applyVisVisibility();
+          closeVisModal();
+          toast('Animasyonlar kapatıldı');
+        });
+
+        function openFullscreenView() {
+          const tr = getCurrentTrack();
+          $('fsArtImg').src = $('playerArt').src || '';
+          $('fsTitle').textContent = tr ? tr.title : 'Şarkı Seçilmedi';
+          $('fsArtist').textContent = tr ? `${tr.artist}${tr.album ? ' • ' + tr.album : ''}` : 'Müzik Çalar';
+          const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+          $('fsBarFill').style.width = dur ? `${(audio.currentTime / dur) * 100}%` : '0%';
+          $('fsCurTime').textContent = fmtTime(audio.currentTime || 0);
+          $('fsDurTime').textContent = fmtTime(dur);
+          $('fsOverlay').classList.add('open');
+        }
+        $('fullScreenViewBtn').addEventListener('click', openFullscreenView);
+        $('fsOverlay').addEventListener('click', () => {
+          $('fsOverlay').classList.remove('open');
+        });
+
+        $('copyDiagBtn').addEventListener('click', async () => {
+          const header = [
+            `Müzik Çalar Teşhis Raporu (v1.4)`,
+            `UA: ${navigator.userAgent}`,
+            `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
+            `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
+            `--- Son Olaylar ---`
+          ].join('\n');
+          const report = header + '\n' + (diagLog.length ? diagLog.join('\n') : 'Henüz kayıt yok');
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(report);
+              toast('Teşhis raporu kopyalandı');
+              return;
+            }
+          } catch {}
+          openModal('Teşhis Raporu', `<textarea readonly rows="10" style="width:100%;font-size:12px;">${escapeHtml(report)}</textarea>`, null, true);
+        });
         $('visModalBackdrop').addEventListener('click', (e) => {
           if (e.target === $('visModalBackdrop')) closeVisModal();
         });
@@ -3586,6 +3971,8 @@
         registerMediaSessionHandlers();
         bindEvents();
         renderEQ();
+        applyVisVisibility();
+        logDiag('init');
         drawVisualizer();
 
         await openDB();
@@ -3593,13 +3980,38 @@
         state.playlists = await dbGetAll('playlists');
         if (!state.tracks.length) await seedDemoTracks();
 
-        state.queue = [...state.tracks];
+        const savedView = safeLS.get('ritim_last_lib_view', 'all');
+        const savedPlId = safeLS.get('ritim_last_playlist_id', '');
+        if (savedView === 'playlist' && savedPlId && state.playlists.some(p => p.id === savedPlId)) {
+          state.libView = 'playlist';
+          state.activePlaylistId = savedPlId;
+        } else if (['all', 'favorites', 'queue'].includes(savedView)) {
+          state.libView = savedView;
+        } else {
+          state.libView = 'all';
+        }
+
+        const savedQueueIds = safeLS.get('ritim_last_queue_ids', []);
+        const byId = new Map(state.tracks.map(t => [t.id, t]));
+        const restoredQueue = Array.isArray(savedQueueIds)
+          ? savedQueueIds.map(id => byId.get(id)).filter(Boolean)
+          : [];
+        state.queue = restoredQueue.length ? restoredQueue : [...state.tracks];
+
         updateRepeatUI();
         updateBadges();
         updateFilterPills();
         renderTracks();
         switchTab('player');
-        if (state.queue.length) loadTrackAt(0, false);
+
+        if (state.queue.length) {
+          const lastId = safeLS.get('ritim_last_track_id', '');
+          const lastIdx = lastId ? state.queue.findIndex(t => t.id === lastId) : 0;
+          const idxToLoad = lastIdx >= 0 ? lastIdx : 0;
+          const lastTime = Number(safeLS.get('ritim_last_time', 0));
+          pendingRestoreTime = isFinite(lastTime) && lastTime > 0 ? lastTime : null;
+          loadTrackAt(idxToLoad, false);
+        }
       }
 
       init();
