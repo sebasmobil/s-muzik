@@ -184,11 +184,14 @@
     }
 
     .tab-pane {
+      width: 100%;
       max-width: 820px;
+      min-width: 0;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 16px;
+      overflow-x: hidden;
     }
 
     /* Dedicated Player Tab */
@@ -285,8 +288,8 @@
       max-width: 480px;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      justify-content: space-evenly;
+      gap: 10px;
     }
 
     .ctrl-btn {
@@ -295,6 +298,19 @@
       height: 42px;
       border-radius: 50%;
       color: var(--text-muted);
+    }
+
+    .controls-row .ctrl-btn {
+      width: 48px;
+      height: 48px;
+      color: var(--text);
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+    }
+
+    .controls-row .ctrl-btn svg {
+      width: 23px;
+      height: 23px;
     }
 
     .ctrl-btn:hover {
@@ -308,8 +324,8 @@
     }
 
     .play-btn-main {
-      width: 60px;
-      height: 60px;
+      width: 66px;
+      height: 66px;
       border-radius: 50%;
       background: linear-gradient(135deg, var(--accent), var(--accent-2));
       color: var(--on-accent);
@@ -317,8 +333,33 @@
     }
 
     .play-btn-main svg {
-      width: 26px;
-      height: 26px;
+      width: 30px;
+      height: 30px;
+    }
+
+    .player-utility-row {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .util-pill-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .util-pill-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
     }
 
     .repeat-one-badge {
@@ -362,28 +403,55 @@
       cursor: pointer;
     }
 
-    /* Tiny Compact A-B Pill on Player + Spacious Modal */
+    /* Circular A-B Button on Player + Spacious Modal */
     .ab-studio {
-      width: fit-content;
-      max-width: 100%;
+      position: relative;
+      width: 40px;
+      height: 40px;
       background: var(--bg-elev);
       border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 5px 12px;
-      transition: border-color 0.18s ease, background-color 0.18s ease;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+    }
+
+    .ab-studio:hover {
+      background: var(--bg-hover);
+      color: var(--text);
     }
 
     .ab-studio.is-active {
       border-color: var(--accent);
       background: var(--accent-soft);
+      color: var(--accent);
     }
 
     .ab-head {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      justify-content: center;
       cursor: pointer;
       user-select: none;
+    }
+
+    .ab-studio #abStatusText,
+    .ab-studio #abLoopCounter,
+    .ab-studio #abToggleBtn {
+      display: none !important;
+    }
+
+    .ab-studio.is-active::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
     }
 
     .ab-modal-backdrop {
@@ -549,15 +617,52 @@
     .lib-toolbar {
       display: flex;
       gap: 8px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+
+    .lib-toolbar .btn-primary {
+      flex-shrink: 0;
+      white-space: nowrap;
     }
 
     .search-box {
       flex: 1;
-      min-width: 190px;
+      min-width: 0;
       position: relative;
       display: flex;
       align-items: center;
+    }
+
+    .sort-icon-btn {
+      position: relative;
+      width: 34px;
+      height: 30px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      cursor: pointer;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .sort-icon-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .sort-icon-btn select {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
     }
 
     .search-box svg {
@@ -580,11 +685,71 @@
 
     .search-box input:focus { border-color: var(--accent); }
 
-    .filter-pills {
+    .lib-sort-select {
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elev);
+      color: var(--text);
+      font-weight: 500;
+      outline: none;
+      cursor: pointer;
+      min-width: 0;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lib-segmented {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg-elev);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .seg-btn {
       display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      padding-bottom: 2px;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      padding: 8px 6px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      min-width: 0;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .seg-btn:hover { color: var(--text); }
+
+    .seg-btn .seg-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: var(--on-accent);
+    }
+
+    .pl-manager-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      cursor: pointer;
+    }
+
+    .pl-manager-row.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
     }
 
     .chip {
@@ -693,7 +858,16 @@
       color: var(--text-muted);
     }
 
-    .track-actions button.fav-active { color: var(--accent); }
+    #playerFavBtn.active,
+    .track-actions button.fav-active {
+      color: #ef4444;
+      background: rgba(239, 68, 68, 0.14);
+    }
+    #playerFavBtn.active svg,
+    .track-actions button.fav-active svg {
+      fill: #ef4444;
+      stroke: #ef4444;
+    }
 
     /* Tools Tab */
     .card {
@@ -911,7 +1085,7 @@
           </svg>
         </div>
         <div>
-          <h1>Müzik Çalar</h1>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.0</span></div>
         </div>
       </div>
 
@@ -959,9 +1133,6 @@
           </div>
 
           <div class="controls-row">
-            <button id="shuffleBtn" class="ctrl-btn" title="Karıştır (S)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
-            </button>
             <button id="prevBtn" class="ctrl-btn" title="Önceki Şarkı">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
             </button>
@@ -978,27 +1149,34 @@
             <button id="nextBtn" class="ctrl-btn" title="Sonraki Şarkı">
               <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
             </button>
-            <button id="repeatBtn" class="ctrl-btn" title="Tekrar Modu (L)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
-              <span class="repeat-one-badge">1</span>
-            </button>
           </div>
 
-          <div class="vol-row">
+          <div id="volRow" class="vol-row">
             <button id="muteBtn" class="ctrl-btn" style="width:32px;height:32px;" title="Sessiz (M)">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
             </button>
             <input id="volumeBar" type="range" min="0" max="1" step="0.01" value="0.9" />
           </div>
 
-          <!-- Tiny Compact A-B Pill -->
-          <div id="abStudio" class="ab-studio" title="A-B Döngü Ayarları">
-            <div id="abHead" class="ab-head">
-              <strong style="font-size:12px;letter-spacing:0.02em;">A-B</strong>
-              <span id="abStatusText" class="hidden" style="font-size:11px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;"></span>
-              <span id="abLoopCounter" class="hidden" style="font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;"></span>
-              <button id="abToggleBtn" class="hidden" style="font-size:12px;font-weight:700;color:var(--accent);padding:0 2px;" title="Döngüyü Aç/Durdur">❚❚</button>
+          <div class="player-utility-row">
+            <button id="shuffleBtn" class="ctrl-btn util-pill-btn" title="Karıştır (S)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+            </button>
+
+            <!-- Tiny Compact A-B Pill -->
+            <div id="abStudio" class="ab-studio" title="A-B Döngü Ayarları">
+              <div id="abHead" class="ab-head">
+                <strong style="font-size:12px;letter-spacing:0.02em;">A-B</strong>
+                <span id="abStatusText" class="hidden" style="font-size:11px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;"></span>
+                <span id="abLoopCounter" class="hidden" style="font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;"></span>
+                <button id="abToggleBtn" class="hidden" style="font-size:12px;font-weight:700;color:var(--accent);padding:0 2px;" title="Döngüyü Aç/Durdur">❚❚</button>
+              </div>
             </div>
+
+            <button id="repeatBtn" class="ctrl-btn util-pill-btn" title="Tekrar Modu (L)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              <span class="repeat-one-badge">1</span>
+            </button>
           </div>
         </div>
       </section>
@@ -1011,26 +1189,47 @@
             <input id="searchInput" type="search" placeholder="Şarkı, sanatçı veya albüm ara..." />
           </div>
           <button id="addFilesBtn" class="btn-primary">Müzik Ekle</button>
-          <button id="addFolderBtn" class="btn-secondary">Klasör</button>
-          <button id="newPlaylistBtn" class="btn-secondary">+ Liste</button>
         </div>
 
-        <div id="filterPills" class="filter-pills">
-          <button class="chip active" data-view="all">Tümü (<span id="countAll">0</span>)</button>
-          <button class="chip" data-view="favorites">Favoriler (<span id="countFav">0</span>)</button>
-          <button class="chip" data-view="queue">Sıra (<span id="countQueue">0</span>)</button>
-          <div id="playlistPills" style="display:flex;gap:6px;"></div>
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <div id="libSortWrap" class="sort-icon-btn" title="Sırala" style="width:40px;height:40px;border-radius:12px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17">
+              <line x1="4" y1="6" x2="14" y2="6"/><line x1="4" y1="12" x2="11" y2="12"/><line x1="4" y1="18" x2="8" y2="18"/>
+              <polyline points="15 15 18 18 21 15"/><line x1="18" y1="6" x2="18" y2="18"/>
+            </svg>
+            <select id="libSortSelect" aria-label="Sıralama" title="Sıralama">
+              <option value="added_desc">Son Eklenen</option>
+              <option value="added_asc">İlk Eklenen</option>
+              <option value="title_asc">İsme Göre (A-Z)</option>
+              <option value="title_desc">İsme Göre (Z-A)</option>
+              <option value="artist_asc">Sanatçı (A-Z)</option>
+              <option value="duration_asc">Süre (Kısa → Uzun)</option>
+              <option value="duration_desc">Süre (Uzun → Kısa)</option>
+            </select>
+          </div>
+          <div id="filterPills" class="lib-segmented" style="flex:1;min-width:0;">
+            <button class="seg-btn active" data-view="all">
+              <span class="seg-label">Tümü</span>
+              <span id="countAll" style="font-size:11px;opacity:0.85;">0</span>
+            </button>
+            <button class="seg-btn" data-view="favorites">
+              <span class="seg-label">Favoriler</span>
+              <span id="countFav" style="font-size:11px;opacity:0.85;">0</span>
+            </button>
+            <button class="seg-btn" data-view="queue">
+              <span class="seg-label">Sıra</span>
+              <span id="countQueue" style="font-size:11px;opacity:0.85;">0</span>
+            </button>
+            <button id="openPlaylistsBtn" class="seg-btn" type="button" title="Çalma Listeleri">
+              <span id="playlistTabLabel" class="seg-label">Listeler</span>
+            </button>
+          </div>
         </div>
 
-        <div id="dropzone" class="dropzone">
-          <div style="font-size:12px;color:var(--text-muted);">
-            <strong>Çevrimdışı Kütüphane:</strong> MP3/FLAC/WAV dosyalarını sürükleyin veya ekleyin.
-          </div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button id="playAllBtn" class="btn-secondary" style="padding:6px 10px;font-size:12px;">Tümünü Çal</button>
-            <button id="shuffleAllBtn" class="btn-secondary" style="padding:6px 10px;font-size:12px;">Karışık Çal</button>
-            <button id="deletePlaylistBtn" class="btn-secondary hidden" style="padding:6px 10px;font-size:12px;color:var(--danger);">Listeyi Sil</button>
-          </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button id="playAllBtn" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Tümünü Çal</button>
+          <button id="shuffleAllBtn" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Karışık Çal</button>
+          <button id="deletePlaylistBtn" class="btn-secondary hidden" style="padding:7px 12px;font-size:12px;color:var(--danger);">Listeyi Sil</button>
         </div>
 
         <div id="trackList" class="track-list"></div>
@@ -1038,21 +1237,6 @@
 
       <!-- TAB 3: ARAÇLAR -->
       <section id="tabTools" class="tab-pane hidden">
-        <div class="card">
-          <div class="card-title">
-            <span>Görselleştirici Animasyonu (32 Çeşit)</span>
-            <span id="visModeBadge" style="font-size:12px;color:var(--accent);">1 / 32</span>
-          </div>
-          <p style="font-size:12px;color:var(--text-muted);">Albüm kapağının altındaki şeride dokunarak da animasyonu değiştirebilirsiniz.</p>
-          <select id="visSelect" style="width:100%;padding:9px 12px;border-radius:10px;border:1px solid var(--border);background:var(--bg-card);outline:none;"></select>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button id="visOpenModalBtn" class="btn-primary">Canlı Önizleme</button>
-            <button id="visPrevBtn" class="btn-secondary">◀ Önceki</button>
-            <button id="visNextBtn" class="btn-secondary">Sonraki ▶</button>
-            <button id="visRandBtn" class="btn-secondary">Rastgele</button>
-          </div>
-        </div>
-
         <div class="card">
           <div class="card-title">
             <span>10-Bant Ekolayzer</span>
@@ -1084,6 +1268,24 @@
             <button class="chip speed-preset" data-speed="1.25">1.25x</button>
             <button class="chip speed-preset" data-speed="1.5">1.5x</button>
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>Yumuşak Geçiş</span>
+            <strong id="crossfadeLabel" style="color:var(--accent);">4 sn</strong>
+          </div>
+          <div class="preset-chips">
+            <button class="chip crossfade-btn" data-sec="0">Kapalı</button>
+            <button class="chip crossfade-btn" data-sec="2">2 sn</button>
+            <button class="chip crossfade-btn active" data-sec="4">4 sn</button>
+            <button class="chip crossfade-btn" data-sec="6">6 sn</button>
+            <button class="chip crossfade-btn" data-sec="8">8 sn</button>
+            <button class="chip crossfade-btn" data-sec="10">10 sn</button>
+          </div>
+          <p style="font-size:12px;color:var(--text-muted);">
+            Şarkı bitmeden önce ses yumuşakça kısılır ve sonraki şarkı yumuşakça yükselerek başlar. (Not: iPhone'da kilit ekranında ses seviyesi sistem tarafından sabit tutulur; ön planda Gerçek Zamanlı Ses Analizi açıkken çalışır.)
+          </p>
         </div>
 
         <div class="card">
@@ -1535,11 +1737,13 @@
         libView: 'all',
         activePlaylistId: null,
         searchQuery: '',
+        libSort: safeLS.get('ritim_lib_sort', 'added_desc'),
         shuffle: false,
         repeat: 'all',
         volume: safeLS.get('ritim_vol', 0.9),
         muted: false,
         speed: 1,
+        crossfadeSec: safeLS.get('ritim_crossfade', 4),
         theme: safeLS.get('ritim_theme', 'system'),
         accentColor: safeLS.get('ritim_accent', '#0ea5e9'),
         visMode: safeLS.get('ritim_vis', 0),
@@ -1552,11 +1756,72 @@
         currentObjectUrl: null
       };
 
-      const audio = $('audioEl');
-      audio.volume = state.volume;
-      $('volumeBar').value = state.volume;
+      function detectVolumeSupport() {
+        const ua = navigator.userAgent || '';
+        const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        if (isIOS) return false;
+        try {
+          const probe = document.createElement('audio');
+          probe.volume = 0.5;
+          if (Math.abs(probe.volume - 0.5) > 0.01) return false;
+        } catch (_) {
+          return false;
+        }
+        return true;
+      }
 
-      let audioCtx = null, mediaSrc = null, analyser = null, eqFilters = [];
+      const canControlVolume = detectVolumeSupport();
+      const audio = $('audioEl');
+      if (canControlVolume) {
+        audio.volume = state.volume;
+        $('volumeBar').value = state.volume;
+      } else {
+        $('volRow').classList.add('hidden');
+      }
+
+      let audioCtx = null, mediaSrc = null, analyser = null, masterGain = null, eqFilters = [];
+      let fadeInTimer = null, crossfadeTriggeredForTrack = false;
+
+      function applyOutputVolume(vol) {
+        const v = Math.max(0, Math.min(1, vol));
+        if (canControlVolume) {
+          audio.volume = v;
+        }
+        if (masterGain && audioCtx) {
+          try {
+            masterGain.gain.setTargetAtTime(v, audioCtx.currentTime, 0.04);
+          } catch {}
+        }
+      }
+
+      function cancelFadeIn() {
+        if (fadeInTimer) {
+          clearInterval(fadeInTimer);
+          fadeInTimer = null;
+        }
+      }
+
+      function startFadeIn() {
+        cancelFadeIn();
+        const target = state.muted ? 0 : state.volume;
+        if (state.crossfadeSec <= 0 || target <= 0 || (!canControlVolume && !(masterGain && audioCtx))) {
+          applyOutputVolume(target);
+          return;
+        }
+        const durationMs = Math.min(state.crossfadeSec * 550, 2400);
+        const start = performance.now();
+        applyOutputVolume(0.02);
+        fadeInTimer = setInterval(() => {
+          if (audio.paused) {
+            cancelFadeIn();
+            applyOutputVolume(state.muted ? 0 : state.volume);
+            return;
+          }
+          const p = Math.min(1, (performance.now() - start) / durationMs);
+          applyOutputVolume((state.muted ? 0 : state.volume) * Math.pow(p, 0.85));
+          if (p >= 1) cancelFadeIn();
+        }, 50);
+      }
 
       function ensureWebAudio() {
         if (audioCtx) return true;
@@ -1567,6 +1832,8 @@
           analyser = audioCtx.createAnalyser();
           analyser.fftSize = 256;
           analyser.smoothingTimeConstant = 0.78;
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = state.muted ? 0 : state.volume;
           eqFilters = EQ_FREQS.map((f, idx) => {
             const filter = audioCtx.createBiquadFilter();
             filter.type = idx === 0 ? 'lowshelf' : idx === EQ_FREQS.length - 1 ? 'highshelf' : 'peaking';
@@ -1578,7 +1845,8 @@
           let prev = mediaSrc;
           eqFilters.forEach((f) => { prev.connect(f); prev = f; });
           prev.connect(analyser);
-          analyser.connect(audioCtx.destination);
+          analyser.connect(masterGain);
+          masterGain.connect(audioCtx.destination);
           return true;
         } catch { return false; }
       }
@@ -1822,11 +2090,14 @@
         }
       }
 
-      function loadTrackAt(idx, autoPlay = true) {
+      function loadTrackAt(idx, autoPlay = true, withFadeIn = false) {
         if (idx < 0 || idx >= state.queue.length) return;
         state.currentIndex = idx;
         state.abLoop = { a: null, b: null, enabled: false, count: 0, limit: state.abLoop.limit || 0 };
         retriedDataUrl = false;
+        crossfadeTriggeredForTrack = false;
+        cancelFadeIn();
+        if (!withFadeIn) applyOutputVolume(state.muted ? 0 : state.volume);
         renderABUI();
 
         const track = state.queue[idx];
@@ -1852,8 +2123,10 @@
         renderTracks();
         updateMediaSession(track);
 
-        if (autoPlay) playAudio();
-        else updatePlayIcons();
+        if (autoPlay) {
+          if (withFadeIn) startFadeIn();
+          playAudio();
+        } else updatePlayIcons();
       }
 
       function setQueueAndPlay(list, startIndex = 0) {
@@ -1875,10 +2148,13 @@
         updateBadges();
       }
 
-      function nextTrack(isAutoEnd = false) {
+      function nextTrack(isAutoEnd = false, withFadeIn = false) {
         if (!state.queue.length) return;
         if (state.repeat === 'one' && isAutoEnd) {
+          crossfadeTriggeredForTrack = false;
           audio.currentTime = 0;
+          if (withFadeIn) startFadeIn();
+          else applyOutputVolume(state.muted ? 0 : state.volume);
           playAudio();
           return;
         }
@@ -1888,7 +2164,7 @@
           if (state.repeat === 'all' || !isAutoEnd) next = 0;
           else { pauseAudio(); return; }
         }
-        loadTrackAt(next, true);
+        loadTrackAt(next, true, withFadeIn);
       }
 
       function prevTrack() {
@@ -1943,6 +2219,23 @@
         $('currentTimeLabel').textContent = fmtTime(audio.currentTime);
         $('abLiveTime').textContent = fmtTimePrecise(audio.currentTime);
         $('abPlayhead').style.left = `${(audio.currentTime / audio.duration) * 100}%`;
+
+        const abActive = state.abLoop.enabled && state.abLoop.a !== null && state.abLoop.b !== null;
+        if (state.crossfadeSec > 0 && !audio.paused && !abActive && state.sleepTimer.mode !== 'end' && audio.duration > state.crossfadeSec + 2) {
+          const remaining = audio.duration - audio.currentTime;
+          if (remaining > 0 && remaining <= state.crossfadeSec) {
+            cancelFadeIn();
+            const ratio = Math.max(0, Math.min(1, remaining / state.crossfadeSec));
+            const baseVol = state.muted ? 0 : state.volume;
+            applyOutputVolume(baseVol * Math.pow(ratio, 1.35));
+            if (remaining <= 0.28 && !crossfadeTriggeredForTrack) {
+              crossfadeTriggeredForTrack = true;
+              nextTrack(true, true);
+            }
+          } else if (remaining > state.crossfadeSec && !fadeInTimer) {
+            applyOutputVolume(state.muted ? 0 : state.volume);
+          }
+        }
       });
 
       audio.addEventListener('ended', () => {
@@ -1996,7 +2289,14 @@
 
       function updateFavIcon() {
         const tr = getCurrentTrack();
-        $('playerFavBtn').classList.toggle('active', !!(tr && tr.favorite));
+        const isFav = !!(tr && tr.favorite);
+        const btn = $('playerFavBtn');
+        btn.classList.toggle('active', isFav);
+        const svg = btn.querySelector('svg');
+        if (svg) {
+          svg.setAttribute('fill', isFav ? '#ef4444' : 'none');
+          svg.setAttribute('stroke', isFav ? '#ef4444' : 'currentColor');
+        }
       }
 
       function switchTab(tab) {
@@ -2027,32 +2327,129 @@
             (t.album || '').toLowerCase().includes(q)
           );
         }
+        if (state.libView !== 'queue') {
+          const sorted = [...list];
+          const sortMode = state.libSort || 'added_desc';
+          sorted.sort((a, b) => {
+            if (sortMode === 'added_desc') return (b.addedAt || 0) - (a.addedAt || 0);
+            if (sortMode === 'added_asc') return (a.addedAt || 0) - (b.addedAt || 0);
+            if (sortMode === 'title_asc') return (a.title || '').localeCompare(b.title || '', 'tr', { sensitivity: 'base' });
+            if (sortMode === 'title_desc') return (b.title || '').localeCompare(a.title || '', 'tr', { sensitivity: 'base' });
+            if (sortMode === 'artist_asc') return (a.artist || '').localeCompare(b.artist || '', 'tr', { sensitivity: 'base' });
+            if (sortMode === 'duration_asc') return (a.duration || 0) - (b.duration || 0);
+            if (sortMode === 'duration_desc') return (b.duration || 0) - (a.duration || 0);
+            return 0;
+          });
+          return sorted;
+        }
         return list;
       }
 
       function renderPlaylistsPills() {
-        const box = $('playlistPills');
-        box.innerHTML = '';
-        state.playlists.forEach((pl) => {
-          const b = document.createElement('button');
-          b.className = 'chip' + (state.libView === 'playlist' && state.activePlaylistId === pl.id ? ' active' : '');
-          b.textContent = `${pl.name} (${pl.trackIds.length})`;
-          b.addEventListener('click', () => {
-            state.libView = 'playlist';
-            state.activePlaylistId = pl.id;
-            updateFilterPills();
-            renderTracks();
-          });
-          box.appendChild(b);
-        });
+        const btn = $('openPlaylistsBtn');
+        const lbl = $('playlistTabLabel');
+        if (!btn || !lbl) return;
+        const activePl = state.libView === 'playlist' && state.activePlaylistId
+          ? state.playlists.find(p => p.id === state.activePlaylistId)
+          : null;
+        btn.classList.toggle('active', !!activePl);
+        if (activePl) {
+          lbl.textContent = activePl.name;
+        } else {
+          lbl.textContent = state.playlists.length ? `Listeler (${state.playlists.length})` : 'Listeler';
+        }
       }
 
       function updateFilterPills() {
-        document.querySelectorAll('#filterPills > .chip[data-view]').forEach((b) => {
+        document.querySelectorAll('#filterPills > .seg-btn[data-view]').forEach((b) => {
           b.classList.toggle('active', b.dataset.view === state.libView);
         });
         renderPlaylistsPills();
         $('deletePlaylistBtn').classList.toggle('hidden', state.libView !== 'playlist');
+      }
+
+      function openPlaylistsModal() {
+        const renderListHtml = () => {
+          if (!state.playlists.length) {
+            return '<div style="padding:18px;text-align:center;font-size:13px;color:var(--text-muted);background:var(--bg-card);border-radius:10px;border:1px solid var(--border);">Henüz çalma listesi yok. Yukarıdan yeni bir liste oluşturabilirsin.</div>';
+          }
+          return state.playlists.map(pl => {
+            const isAct = state.libView === 'playlist' && state.activePlaylistId === pl.id;
+            return `<div class="pl-manager-row ${isAct ? 'active' : ''}" data-pl-id="${pl.id}">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pl.name)}</div>
+                <div style="font-size:12px;color:var(--text-muted);">${pl.trackIds.length} şarkı</div>
+              </div>
+              <button type="button" class="ctrl-btn pl-del-btn" data-del-id="${pl.id}" style="width:34px;height:34px;color:var(--danger);" title="Listeyi Sil">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              </button>
+            </div>`;
+          }).join('');
+        };
+
+        openModal(
+          'Çalma Listeleri',
+          `<div style="display:flex;gap:8px;margin-bottom:12px;">
+            <input id="plQuickName" type="text" placeholder="Yeni liste adı..." style="flex:1;min-width:0;" />
+            <button id="plQuickAddBtn" type="button" class="btn-primary" style="flex-shrink:0;">+ Ekle</button>
+          </div>
+          <div id="plManagerList" style="display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow-y:auto;">${renderListHtml()}</div>`,
+          null,
+          true
+        );
+
+        const bindManagerRows = () => {
+          document.querySelectorAll('#plManagerList .pl-manager-row').forEach((row) => {
+            row.addEventListener('click', (e) => {
+              if (e.target.closest('.pl-del-btn')) return;
+              state.libView = 'playlist';
+              state.activePlaylistId = row.dataset.plId;
+              updateFilterPills();
+              renderTracks();
+              $('modalCancel').click();
+            });
+          });
+          document.querySelectorAll('#plManagerList .pl-del-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const delId = btn.dataset.delId;
+              const pl = state.playlists.find(p => p.id === delId);
+              if (!pl) return;
+              openModal(
+                'Listeyi Sil',
+                `<p style="font-size:14px;color:var(--text-muted);"><strong>${escapeHtml(pl.name)}</strong> çalma listesi silinsin mi?</p>`,
+                async () => {
+                  state.playlists = state.playlists.filter(p => p.id !== delId);
+                  await dbDelete('playlists', delId);
+                  if (state.activePlaylistId === delId) {
+                    state.libView = 'all';
+                    state.activePlaylistId = null;
+                  }
+                  updateFilterPills();
+                  renderTracks();
+                  toast('Çalma listesi silindi');
+                }
+              );
+            });
+          });
+        };
+        bindManagerRows();
+
+        const addQuickPlaylist = async () => {
+          const name = $('plQuickName').value.trim();
+          if (!name) { toast('Liste adı boş olamaz'); return; }
+          const pl = { id: uid(), name, trackIds: [] };
+          state.playlists.push(pl);
+          await dbPut('playlists', pl);
+          $('plQuickName').value = '';
+          updateFilterPills();
+          $('plManagerList').innerHTML = renderListHtml();
+          bindManagerRows();
+          toast(`"${name}" oluşturuldu`);
+        };
+        $('plQuickAddBtn').addEventListener('click', addQuickPlaylist);
+        $('plQuickName').addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); addQuickPlaylist(); }
+        });
       }
 
       function renderTracks() {
@@ -2178,19 +2575,22 @@
       }
 
       // ---------- Modal ----------
-      function openModal(title, bodyHtml, onConfirm) {
+      function openModal(title, bodyHtml, onConfirm, hideConfirm = false) {
         $('modalTitle').textContent = title;
         $('modalBody').innerHTML = bodyHtml;
         $('modalBackdrop').classList.add('open');
         const confirmBtn = $('modalConfirm');
         const cancelBtn = $('modalCancel');
+        confirmBtn.classList.toggle('hidden', !!hideConfirm);
         const cleanup = () => {
           $('modalBackdrop').classList.remove('open');
+          confirmBtn.classList.remove('hidden');
           confirmBtn.onclick = null;
           cancelBtn.onclick = null;
         };
         cancelBtn.onclick = cleanup;
         confirmBtn.onclick = async () => {
+          if (!onConfirm) { cleanup(); return; }
           const res = await onConfirm();
           if (res !== false) cleanup();
         };
@@ -2198,7 +2598,7 @@
 
       function openAddToPlaylistModal(trackId) {
         if (!state.playlists.length) {
-          toast('Önce Kütüphane sekmesinden + Liste ile çalma listesi oluşturun');
+          toast('Önce Listeler bölümünden yeni bir çalma listesi oluşturun');
           return;
         }
         const opts = state.playlists.map(p =>
@@ -2361,29 +2761,9 @@
         'Işık Küreleri', 'Sismograf', 'Siber Izgara', 'Otomatik Karışık'
       ];
 
-      function initVisSelector() {
-        const sel = $('visSelect');
-        sel.innerHTML = '';
-        VIS_NAMES.forEach((name, idx) => {
-          const opt = document.createElement('option');
-          opt.value = idx;
-          opt.textContent = `${idx + 1}. ${name}`;
-          sel.appendChild(opt);
-        });
-        syncVisUI();
-      }
-
-      function syncVisUI() {
-        const idx = ((state.visMode % VIS_NAMES.length) + VIS_NAMES.length) % VIS_NAMES.length;
-        state.visMode = idx;
-        $('visSelect').value = String(idx);
-        $('visModeBadge').textContent = `${idx + 1} / ${VIS_NAMES.length}`;
-        safeLS.set('ritim_vis', idx);
-      }
-
       function setVisMode(idx, showToast = true) {
         state.visMode = ((idx % VIS_NAMES.length) + VIS_NAMES.length) % VIS_NAMES.length;
-        syncVisUI();
+        safeLS.set('ritim_vis', state.visMode);
         if (showToast) toast(`${state.visMode + 1}/${VIS_NAMES.length} • ${VIS_NAMES[state.visMode]}`);
       }
 
@@ -2391,16 +2771,28 @@
       const peakCaps = new Array(40).fill(0);
       const particles = Array.from({ length: 34 }, (_, i) => ({ x: (i * 19) % 600, y: (i * 13) % 84, s: 1 + (i % 3) }));
 
+      const barLevels = new Array(48).fill(0.08);
+      const barSpeeds = Array.from({ length: 48 }, (_, i) => 1.7 + ((i * 37) % 19) * 0.23);
+      const barOffsets = Array.from({ length: 48 }, (_, i) => ((i * 53) % 31) * 0.41);
+
       function getEnergy(i, total, freqData, isPlaying) {
         if (freqData) {
-          // Logarithmic-like mapping: bass (bins 1-5), vocals/mid (bins 6-26), treble (bins 27-60)
           const ratio = i / Math.max(1, total - 1);
           const bin = Math.min(freqData.length - 1, Math.max(1, Math.floor(Math.pow(ratio, 1.45) * 62) + 1));
           const v = freqData[bin] / 255;
           return Math.max(0.05, Math.pow(v, 0.85));
         }
-        if (!isPlaying) return 0.05 + 0.03 * Math.sin(visPhase + i * 0.4);
-        return Math.min(1, 0.18 + 0.72 * Math.abs(Math.sin(visPhase + i * 0.34) * Math.cos(visPhase * 0.63 + i * 0.19)));
+        const idx = i % 48;
+        if (!isPlaying) {
+          barLevels[idx] = Math.max(0.06, barLevels[idx] * 0.88);
+          return barLevels[idx];
+        }
+        // Stationary in-place bouncing bars (no horizontal scrolling wave)
+        const beat = Math.pow(Math.max(0, Math.sin(visPhase * 1.6)), 4);
+        const raw = Math.abs(Math.sin(visPhase * barSpeeds[idx] + barOffsets[idx]) * Math.cos(visPhase * (barSpeeds[idx] * 0.47) + barOffsets[idx] * 1.7));
+        const target = Math.min(1, 0.12 + raw * 0.68 + (idx < 10 ? beat * 0.32 : beat * 0.12));
+        barLevels[idx] = target > barLevels[idx] ? target : barLevels[idx] * 0.86 + target * 0.14;
+        return barLevels[idx];
       }
 
       function getBandLevels(freqData, isPlaying) {
@@ -2690,6 +3082,7 @@
           btn.addEventListener('click', () => {
             setVisMode(idx, true);
             grid.querySelectorAll('.vis-card').forEach((c, i) => c.classList.toggle('active', i === idx));
+            closeVisModal();
           });
           grid.appendChild(btn);
         });
@@ -2776,7 +3169,20 @@
           renderTracks();
         });
 
-        document.querySelectorAll('#filterPills > .chip[data-view]').forEach((b) => {
+        const sortEl = $('libSortSelect');
+        const updateSortIconState = () => {
+          $('libSortWrap').classList.toggle('active', state.libSort !== 'added_desc');
+        };
+        sortEl.value = state.libSort;
+        updateSortIconState();
+        sortEl.addEventListener('change', (e) => {
+          state.libSort = e.target.value;
+          safeLS.set('ritim_lib_sort', state.libSort);
+          updateSortIconState();
+          renderTracks();
+        });
+
+        document.querySelectorAll('#filterPills > .seg-btn[data-view]').forEach((b) => {
           b.addEventListener('click', () => {
             state.libView = b.dataset.view;
             state.activePlaylistId = null;
@@ -2785,18 +3191,37 @@
           });
         });
 
-        $('addFilesBtn').addEventListener('click', () => $('fileInput').click());
-        $('addFolderBtn').addEventListener('click', () => $('folderInput').click());
+        $('openPlaylistsBtn').addEventListener('click', openPlaylistsModal);
+
+        $('addFilesBtn').addEventListener('click', () => {
+          openModal(
+            'Müzik Ekle',
+            `<div style="display:flex;flex-direction:column;gap:10px;">
+              <button id="modalPickFiles" type="button" class="btn-primary" style="width:100%;padding:12px;">Şarkı Dosyaları Seç</button>
+              <button id="modalPickFolder" type="button" class="btn-secondary" style="width:100%;padding:12px;">Klasör Seç</button>
+            </div>`,
+            null,
+            true
+          );
+          $('modalPickFiles').addEventListener('click', () => {
+            $('modalCancel').click();
+            $('fileInput').click();
+          });
+          $('modalPickFolder').addEventListener('click', () => {
+            $('modalCancel').click();
+            $('folderInput').click();
+          });
+        });
         $('fileInput').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
         $('folderInput').addEventListener('change', (e) => { handleFiles(e.target.files); e.target.value = ''; });
 
-        const dz = $('dropzone');
-        dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
-        dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
-        dz.addEventListener('drop', (e) => {
+        const libPane = $('tabLibrary');
+        libPane.addEventListener('dragover', (e) => { e.preventDefault(); });
+        libPane.addEventListener('drop', (e) => {
           e.preventDefault();
-          dz.classList.remove('dragover');
-          if (e.dataTransfer && e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+          if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            handleFiles(e.dataTransfer.files);
+          }
         });
 
         $('playAllBtn').addEventListener('click', () => {
@@ -2839,16 +3264,38 @@
         });
 
         $('volumeBar').addEventListener('input', (e) => {
+          cancelFadeIn();
           state.volume = Number(e.target.value);
           state.muted = state.volume === 0;
-          audio.volume = state.volume;
+          applyOutputVolume(state.volume);
           safeLS.set('ritim_vol', state.volume);
         });
 
         $('muteBtn').addEventListener('click', () => {
+          cancelFadeIn();
           state.muted = !state.muted;
-          audio.volume = state.muted ? 0 : state.volume;
+          applyOutputVolume(state.muted ? 0 : state.volume);
           $('muteBtn').classList.toggle('active', state.muted);
+        });
+
+        function updateCrossfadeUI() {
+          $('crossfadeLabel').textContent = state.crossfadeSec > 0 ? `${state.crossfadeSec} sn` : 'Kapalı';
+          document.querySelectorAll('.crossfade-btn').forEach((b) => {
+            b.classList.toggle('active', Number(b.dataset.sec) === state.crossfadeSec);
+          });
+        }
+        updateCrossfadeUI();
+        document.querySelectorAll('.crossfade-btn').forEach((b) => {
+          b.addEventListener('click', () => {
+            state.crossfadeSec = Number(b.dataset.sec);
+            safeLS.set('ritim_crossfade', state.crossfadeSec);
+            updateCrossfadeUI();
+            if (state.crossfadeSec === 0) {
+              cancelFadeIn();
+              applyOutputVolume(state.muted ? 0 : state.volume);
+            }
+            toast(state.crossfadeSec > 0 ? `Yumuşak geçiş: ${state.crossfadeSec} sn` : 'Yumuşak geçiş kapatıldı');
+          });
         });
 
         $('playerFavBtn').addEventListener('click', () => {
@@ -2995,28 +3442,25 @@
           btn.addEventListener('click', () => setSleepTimer(btn.dataset.min));
         });
 
-        $('newPlaylistBtn').addEventListener('click', () => {
-          openModal('Yeni Çalma Listesi', '<input id="plNameInput" type="text" placeholder="Örn: Yolculuk, Spor..." />', async () => {
-            const name = $('plNameInput').value.trim();
-            if (!name) { toast('Liste adı boş olamaz'); return false; }
-            const pl = { id: uid(), name, trackIds: [] };
-            state.playlists.push(pl);
-            await dbPut('playlists', pl);
-            updateFilterPills();
-            toast(`"${name}" oluşturuldu`);
-          });
-        });
 
-        $('deletePlaylistBtn').addEventListener('click', async () => {
+
+        $('deletePlaylistBtn').addEventListener('click', () => {
           const id = state.activePlaylistId;
-          if (!id) return;
-          state.playlists = state.playlists.filter(p => p.id !== id);
-          await dbDelete('playlists', id);
-          state.libView = 'all';
-          state.activePlaylistId = null;
-          updateFilterPills();
-          renderTracks();
-          toast('Çalma listesi silindi');
+          const pl = state.playlists.find(p => p.id === id);
+          if (!id || !pl) return;
+          openModal(
+            'Listeyi Sil',
+            `<p style="font-size:14px;color:var(--text-muted);"><strong>${escapeHtml(pl.name)}</strong> çalma listesi silinsin mi?</p>`,
+            async () => {
+              state.playlists = state.playlists.filter(p => p.id !== id);
+              await dbDelete('playlists', id);
+              state.libView = 'all';
+              state.activePlaylistId = null;
+              updateFilterPills();
+              renderTracks();
+              toast('Çalma listesi silindi');
+            }
+          );
         });
 
         $('colorThemeBtn').addEventListener('click', () => {
@@ -3075,43 +3519,11 @@
           toast('Kilit ekranı yenilendi');
         });
 
-        let visSwipeX = null;
-        const visEl = $('mainVisualizer');
-        visEl.addEventListener('touchstart', (e) => {
-          if (e.touches && e.touches.length) visSwipeX = e.touches[0].clientX;
-        }, { passive: true });
-        visEl.addEventListener('touchend', (e) => {
-          if (visSwipeX === null || !e.changedTouches || !e.changedTouches.length) return;
-          const dx = e.changedTouches[0].clientX - visSwipeX;
-          visSwipeX = null;
-          if (Math.abs(dx) >= 28) {
-            if (dx < 0) setVisMode(state.visMode + 1, true);
-            else setVisMode(state.visMode - 1, true);
-          } else {
-            openVisModal();
-          }
-        });
-        visEl.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') visSwipeX = e.clientX; });
-        visEl.addEventListener('pointerup', (e) => {
-          if (e.pointerType === 'touch' || visSwipeX === null) return;
-          const dx = e.clientX - visSwipeX;
-          visSwipeX = null;
-          if (Math.abs(dx) >= 28) {
-            if (dx < 0) setVisMode(state.visMode + 1, true);
-            else setVisMode(state.visMode - 1, true);
-          } else {
-            openVisModal();
-          }
-        });
-        $('visOpenModalBtn').addEventListener('click', openVisModal);
+        $('mainVisualizer').addEventListener('click', openVisModal);
         $('visCloseModalBtn').addEventListener('click', closeVisModal);
         $('visModalBackdrop').addEventListener('click', (e) => {
           if (e.target === $('visModalBackdrop')) closeVisModal();
         });
-        $('visSelect').addEventListener('change', (e) => setVisMode(Number(e.target.value), false));
-        $('visPrevBtn').addEventListener('click', () => setVisMode(state.visMode - 1, true));
-        $('visNextBtn').addEventListener('click', () => setVisMode(state.visMode + 1, true));
-        $('visRandBtn').addEventListener('click', () => setVisMode(Math.floor(Math.random() * VIS_NAMES.length), true));
 
         $('clearStorageBtn').addEventListener('click', () => {
           openModal('Tüm Verileri Sıfırla', '<p style="font-size:13px;color:var(--text-muted);">Kayıtlı tüm şarkılar ve çalma listeleri silinecek. Devam edilsin mi?</p>', async () => {
@@ -3174,7 +3586,6 @@
         registerMediaSessionHandlers();
         bindEvents();
         renderEQ();
-        initVisSelector();
         drawVisualizer();
 
         await openDB();
