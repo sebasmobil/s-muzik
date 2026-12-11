@@ -1211,7 +1211,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.8</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.9</span></div>
         </div>
       </div>
 
@@ -2269,6 +2269,12 @@
         if (keepAlive.paused) keepAlive.play().catch(() => {});
         audio.play().then(() => {
           pendingAutoPlay = false;
+          if (pendingRestoreTime !== null && isFinite(audio.duration) && audio.duration > 2) {
+            const t = Math.max(0, Math.min(pendingRestoreTime, audio.duration - 1.5));
+            pendingRestoreTime = null;
+            try { audio.currentTime = t; } catch {}
+          }
+          syncProgressUI();
           updatePlayIcons();
           registerMediaSessionHandlers();
           updateMediaPlaybackState();
@@ -2311,8 +2317,9 @@
         }
       }
 
-      function loadTrackAt(idx, autoPlay = true, withFadeIn = false) {
+      function loadTrackAt(idx, autoPlay = true, withFadeIn = false, keepRestoreTime = false) {
         if (idx < 0 || idx >= state.queue.length) return;
+        if (!keepRestoreTime) pendingRestoreTime = null;
         state.currentIndex = idx;
         state.abLoop = { a: null, b: null, enabled: false, count: 0, limit: state.abLoop.limit || 0 };
         retriedDataUrl = false;
@@ -2430,29 +2437,7 @@
         }
       });
 
-      audio.addEventListener('loadedmetadata', () => {
-        $('durationLabel').textContent = fmtTime(audio.duration);
-        $('abModalDur').textContent = fmtTime(audio.duration);
-        if (pendingRestoreTime !== null && isFinite(audio.duration) && audio.duration > 2) {
-          const t = Math.max(0, Math.min(pendingRestoreTime, audio.duration - 1.5));
-          audio.currentTime = t;
-          $('seekBar').value = (t / audio.duration) * 100;
-          $('currentTimeLabel').textContent = fmtTime(t);
-          pendingRestoreTime = null;
-        }
-        updateMediaPositionState();
-      });
-
-      audio.addEventListener('seeked', () => {
-        updateMediaPositionState();
-        savePlaybackSnapshot(true);
-      });
-
-      audio.addEventListener('ratechange', () => {
-        updateMediaPositionState();
-      });
-
-      audio.addEventListener('timeupdate', () => {
+      function syncProgressUI() {
         if (!isFinite(audio.duration) || audio.duration <= 0) return;
         $('seekBar').value = (audio.currentTime / audio.duration) * 100;
         $('currentTimeLabel').textContent = fmtTime(audio.currentTime);
@@ -2463,6 +2448,42 @@
           $('fsCurTime').textContent = fmtTime(audio.currentTime);
           $('fsDurTime').textContent = fmtTime(audio.duration);
         }
+      }
+
+      audio.addEventListener('loadedmetadata', () => {
+        $('durationLabel').textContent = fmtTime(audio.duration);
+        $('abModalDur').textContent = fmtTime(audio.duration);
+        if (pendingRestoreTime !== null && isFinite(audio.duration) && audio.duration > 2) {
+          const t = Math.max(0, Math.min(pendingRestoreTime, audio.duration - 1.5));
+          $('seekBar').value = (t / audio.duration) * 100;
+          $('currentTimeLabel').textContent = fmtTime(t);
+        }
+        updateMediaPositionState();
+      });
+
+      audio.addEventListener('playing', () => {
+        if (pendingRestoreTime !== null && isFinite(audio.duration) && audio.duration > 2) {
+          const t = Math.max(0, Math.min(pendingRestoreTime, audio.duration - 1.5));
+          pendingRestoreTime = null;
+          try { audio.currentTime = t; } catch {}
+        }
+        syncProgressUI();
+        updateMediaPositionState();
+      });
+
+      audio.addEventListener('seeked', () => {
+        syncProgressUI();
+        updateMediaPositionState();
+        savePlaybackSnapshot(true);
+      });
+
+      audio.addEventListener('ratechange', () => {
+        updateMediaPositionState();
+      });
+
+      audio.addEventListener('timeupdate', () => {
+        if (!isFinite(audio.duration) || audio.duration <= 0) return;
+        syncProgressUI();
 
         const abActive = state.abLoop.enabled && state.abLoop.a !== null && state.abLoop.b !== null;
         savePlaybackSnapshot(false);
@@ -3062,11 +3083,13 @@
           return barLevels[idx];
         }
         const { kick, snare, hat } = getBeatProfile(true);
-        const ratio = i / Math.max(1, total - 1);
-        const bandDrive = ratio < 0.32 ? kick * 0.95 : ratio < 0.68 ? (snare * 0.85 + kick * 0.25) : (hat * 0.75 + snare * 0.3);
-        const harmonic = Math.abs(Math.sin(visPhase * barSpeeds[idx] * 0.85 + barOffsets[idx]));
-        const target = Math.min(1, 0.08 + bandDrive * 0.76 + harmonic * 0.22);
-        barLevels[idx] = target > barLevels[idx] ? (barLevels[idx] * 0.35 + target * 0.65) : (barLevels[idx] * 0.80 + target * 0.20);
+        const norm = i / Math.max(1, total - 1);
+        const pulse = kick * 0.55 + snare * 0.30 + hat * 0.15;
+        const wave = 0.5 + 0.5 * Math.sin(norm * Math.PI * 3.2 - visPhase * 2.8);
+        const ripple = 0.5 + 0.5 * Math.cos(norm * Math.PI * 6.5 + visPhase * 1.9);
+        const arch = Math.sin(norm * Math.PI) * 0.22;
+        const target = Math.min(1, 0.08 + pulse * (0.50 + 0.35 * wave) + ripple * 0.16 + arch * pulse);
+        barLevels[idx] = target > barLevels[idx] ? (barLevels[idx] * 0.28 + target * 0.72) : (barLevels[idx] * 0.78 + target * 0.22);
         return barLevels[idx];
       }
 
@@ -3379,6 +3402,7 @@
       function drawVisualizer() {
         requestAnimationFrame(drawVisualizer);
         const isPlaying = !audio.paused;
+        if (isPlaying && pendingRestoreTime === null) syncProgressUI();
         visPhase += isPlaying ? 0.085 : 0.015;
 
         let freqData = null;
@@ -3622,7 +3646,9 @@
 
         $('seekBar').addEventListener('input', (e) => {
           if (!isFinite(audio.duration) || audio.duration <= 0) return;
+          pendingRestoreTime = null;
           audio.currentTime = (Number(e.target.value) / 100) * audio.duration;
+          syncProgressUI();
           updateMediaPositionState();
         });
 
@@ -4045,7 +4071,7 @@
           const idxToLoad = lastIdx >= 0 ? lastIdx : 0;
           const lastTime = Number(safeLS.get('ritim_last_time', 0));
           pendingRestoreTime = isFinite(lastTime) && lastTime > 0 ? lastTime : null;
-          loadTrackAt(idxToLoad, false);
+          loadTrackAt(idxToLoad, false, false, true);
         }
       }
 
