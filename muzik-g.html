@@ -1063,10 +1063,10 @@
           </div>
           <label style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;padding:8px 10px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border);cursor:pointer;">
             <span>Gerçek Zamanlı Ses Analizi (Bas • Vokal • Tiz)</span>
-            <input id="liveFftToggle" type="checkbox" checked />
+            <input id="liveFftToggle" type="checkbox" />
           </label>
           <p style="font-size:12px;color:var(--text-muted);">
-            Animasyonlar şarkının bas, insan sesi (vokal) ve tiz frekanslarına göre gerçek zamanlı hareket eder.
+            Arka planda ve kilit ekranında kesintisiz çalma için kapalı tutulması önerilir (iOS ses oturumu kuralı). Açıldığında ön planda Bas/Vokal/Tiz analizi yapar.
           </p>
           <div id="eqPresets" class="preset-chips"></div>
           <div id="eqBands" class="eq-bands"></div>
@@ -1544,7 +1544,7 @@
         accentColor: safeLS.get('ritim_accent', '#0ea5e9'),
         visMode: safeLS.get('ritim_vis', 0),
         eqEnabled: false,
-        liveAudioAnalysis: safeLS.get('ritim_live_fft', true),
+        liveAudioAnalysis: safeLS.get('ritim_live_fft_v2', false),
         eqPreset: 'Düz',
         eqGains: [0,0,0,0,0,0,0,0,0,0],
         abLoop: { a: null, b: null, enabled: false, count: 0, limit: 0 },
@@ -2962,7 +2962,7 @@
         $('liveFftToggle').checked = state.liveAudioAnalysis;
         $('liveFftToggle').addEventListener('change', (e) => {
           state.liveAudioAnalysis = e.target.checked;
-          safeLS.set('ritim_live_fft', state.liveAudioAnalysis);
+          safeLS.set('ritim_live_fft_v2', state.liveAudioAnalysis);
           if (state.liveAudioAnalysis && !audioCtx) ensureWebAudio();
           toast(state.liveAudioAnalysis ? 'Gerçek zamanlı ses analizi açık' : 'Yumuşak mod');
         });
