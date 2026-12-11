@@ -99,6 +99,30 @@
       overflow: hidden;
     }
 
+    @media (display-mode: standalone) {
+      html, body {
+        height: 100vh;
+        height: 100lvh;
+      }
+      .app-shell {
+        height: 100vh;
+        height: 100lvh;
+        bottom: auto;
+      }
+    }
+
+    html.is-standalone,
+    html.is-standalone body {
+      height: 100vh;
+      height: 100lvh;
+    }
+
+    html.is-standalone .app-shell {
+      height: 100vh;
+      height: 100lvh;
+      bottom: auto;
+    }
+
     /* Top App Header */
     .app-header {
       display: flex;
@@ -1005,17 +1029,22 @@
       grid-template-columns: repeat(3, 1fr);
       background: var(--bg-elev);
       border-top: 1px solid var(--border);
-      padding: 6px 8px max(6px, calc(env(safe-area-inset-bottom, 6px) - 8px));
+      padding: 6px 10px max(8px, calc(env(safe-area-inset-bottom, 8px) * 0.55));
     }
 
     .tab-btn {
       flex-direction: column;
-      gap: 3px;
-      padding: 6px 4px;
-      border-radius: 10px;
-      font-size: 11px;
+      gap: 4px;
+      padding: 8px 6px;
+      border-radius: 12px;
+      font-size: 12px;
       font-weight: 600;
       color: var(--text-muted);
+    }
+
+    .tab-btn svg {
+      width: 22px;
+      height: 22px;
     }
 
     .tab-btn.active {
@@ -1182,7 +1211,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.7</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.8</span></div>
         </div>
       </div>
 
@@ -1602,6 +1631,10 @@
       'use strict';
 
       const $ = (id) => document.getElementById(id);
+      if (window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)) {
+        document.documentElement.classList.add('is-standalone');
+      }
+
       const safeLS = {
         get(k, fallback) {
           try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fallback; }
