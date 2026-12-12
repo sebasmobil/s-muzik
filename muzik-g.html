@@ -235,30 +235,278 @@
     }
 
     .art-card {
-      width: min(300px, 72vw);
+      position: relative;
+      width: min(334px, 78vw);
       aspect-ratio: 1 / 1;
       border-radius: 24px;
       overflow: hidden;
       background: var(--bg-card);
       box-shadow: var(--shadow);
       border: 1px solid var(--border);
-      cursor: pointer;
+      cursor: grab;
+      touch-action: pan-y;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    .art-card img {
+    .art-card:active { cursor: grabbing; }
+
+    .art-bg {
+      position: absolute;
+      inset: -16px;
+      background-size: cover;
+      background-position: center;
+      filter: blur(20px) saturate(1.25) brightness(0.45);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      pointer-events: none;
+    }
+
+    .art-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.22s ease;
+      pointer-events: none;
+    }
+
+    .art-frame img {
       width: 100%;
       height: 100%;
       object-fit: cover;
       display: block;
+      transition: all 0.28s ease;
+      pointer-events: none;
+    }
+
+    .art-caption {
+      display: none;
+      pointer-events: none;
+    }
+
+    .art-vinyl-hole {
+      display: none;
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #0b0d14;
+      border: 2px solid rgba(255,255,255,0.45);
+      box-shadow: inset 0 0 4px rgba(0,0,0,0.8);
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    @keyframes vinylSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Style 1: Dönen Plak (gerçek kapak plak göbeğinde) */
+    [data-art-style="1"] .art-bg { opacity: 1; }
+    [data-art-style="1"] .art-frame {
+      width: 84%;
+      height: 84%;
+      margin: 8% auto;
+      border-radius: 50%;
+      background: repeating-radial-gradient(circle, #141720 0px, #141720 4px, #090b10 5px, #1a1e29 7px);
+      box-shadow: 0 14px 36px rgba(0,0,0,0.6), inset 0 0 0 2px rgba(255,255,255,0.08);
+    }
+    [data-art-style="1"] .art-frame img {
+      width: 56%;
+      height: 56%;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.22);
+      box-shadow: 0 0 16px rgba(0,0,0,0.5);
+    }
+    [data-art-style="1"] .art-vinyl-hole { display: block; }
+    [data-art-style="1"].is-playing-art .art-frame {
+      animation: vinylSpin 14s linear infinite;
+    }
+
+    /* Style 2: Cam Çerçeve */
+    [data-art-style="2"] .art-bg { opacity: 1; }
+    [data-art-style="2"] .art-frame img {
+      width: 74%;
+      height: 74%;
+      border-radius: 18px;
+      box-shadow: 0 16px 38px rgba(0,0,0,0.55);
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+
+    /* Style 3: Yuvarlak Küre */
+    [data-art-style="3"] .art-bg { opacity: 1; }
+    [data-art-style="3"] .art-frame img {
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      box-shadow: 0 0 0 4px var(--accent), 0 16px 38px rgba(0,0,0,0.55);
+    }
+
+    /* Style 4: Polaroid Kart */
+    [data-art-style="4"] .art-bg { opacity: 1; }
+    [data-art-style="4"] .art-frame {
+      width: 76%;
+      height: 82%;
+      margin: 9% auto;
+      padding: 10px 10px 30px;
+      background: #f8fafc;
+      border-radius: 6px;
+      box-shadow: 0 16px 36px rgba(0,0,0,0.5);
+      flex-direction: column;
+      justify-content: flex-start;
+      transform: rotate(-2.5deg);
+    }
+    [data-art-style="4"] .art-frame img {
+      width: 100%;
+      height: calc(100% - 22px);
+      border-radius: 3px;
+    }
+    [data-art-style="4"] .art-caption {
+      display: block;
+      width: 100%;
+      margin-top: 6px;
+      color: #0f172a;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Style 5: CD Kutusu (Jewel Case) */
+    [data-art-style="5"] .art-frame::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 16px;
+      background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.22) 0px, rgba(255,255,255,0.22) 2px, rgba(0,0,0,0.25) 2px, rgba(0,0,0,0.25) 5px);
+      border-right: 1px solid rgba(255,255,255,0.28);
+      z-index: 2;
+    }
+    [data-art-style="5"] .art-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(125deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0.04) 36%, transparent 52%);
+      z-index: 2;
+    }
+    [data-art-style="5"] .art-frame img {
+      padding-left: 14px;
+      background: #11151d;
+    }
+
+    /* Style 6: Sinematik Kart */
+    [data-art-style="6"] .art-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.2) 45%, transparent 100%);
+      z-index: 1;
+    }
+    [data-art-style="6"] .art-caption {
+      display: block;
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 58px;
+      z-index: 2;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Style 7: Galeri Çerçeve */
+    [data-art-style="7"] .art-bg { opacity: 0.85; }
+    [data-art-style="7"] .art-frame {
+      width: 82%;
+      height: 82%;
+      margin: 9% auto;
+      padding: 10px;
+      border-radius: 14px;
+      background: var(--bg-elev);
+      border: 2px solid rgba(255,255,255,0.22);
+      box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+    }
+    [data-art-style="7"] .art-frame img {
+      border-radius: 8px;
+    }
+
+    .art-dots {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.36);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 4;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      pointer-events: none;
+    }
+
+    .art-dots.visible {
+      opacity: 1;
+    }
+
+    .art-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.38);
+      transition: width 0.2s ease, background 0.2s ease;
+    }
+
+    .art-dot.active {
+      width: 14px;
+      border-radius: 999px;
+      background: #ffffff;
     }
 
     .visualizer-canvas {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
       width: 100%;
-      max-width: 480px;
-      height: 54px;
-      border-radius: 12px;
-      background: var(--bg-elev);
-      border: 1px solid var(--border);
+      height: 58px;
+      z-index: 3;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.56) 0%, rgba(0, 0, 0, 0.18) 65%, transparent 100%);
+      border: none;
+      border-radius: 0;
+      cursor: pointer;
+    }
+
+    .art-card .vis-off-pill {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 5;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
     }
 
     .player-meta {
@@ -1105,14 +1353,15 @@
       place-items: center;
     }
     .fs-art {
+      position: relative;
       width: min(320px, 78vw);
       aspect-ratio: 1 / 1;
       border-radius: 26px;
       overflow: hidden;
+      background: var(--bg-card);
       box-shadow: 0 22px 54px rgba(0, 0, 0, 0.45);
       border: 1px solid var(--border);
     }
-    .fs-art img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .fs-progress-wrap {
       width: min(320px, 78vw);
       display: flex;
@@ -1225,7 +1474,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.7</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.2</span></div>
         </div>
       </div>
 
@@ -1243,12 +1492,17 @@
       <!-- TAB 1: ÇALAR (Dedicated Music Player) -->
       <section id="tabPlayer" class="tab-pane">
         <div class="player-stage">
-          <div class="art-card">
-            <img id="playerArt" src="" alt="Albüm kapağı" />
+          <div class="art-card" id="artCard" data-art-style="0" title="Sağa veya sola kaydırarak kapak görünümünü değiştir">
+            <div class="art-bg" id="playerArtBg"></div>
+            <div class="art-frame" id="playerArtFrame">
+              <img id="playerArt" src="" alt="Albüm kapağı" />
+              <div class="art-vinyl-hole"></div>
+              <div class="art-caption" id="playerArtCaption"></div>
+            </div>
+            <canvas id="mainVisualizer" class="visualizer-canvas" width="600" height="96"></canvas>
+            <button id="visOffPill" type="button" class="vis-off-pill hidden" aria-label="Animasyon Aç" title="Animasyon Aç"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" width="14" height="14"><line x1="6" y1="18" x2="6" y2="11"/><line x1="12" y1="18" x2="12" y2="6"/><line x1="18" y1="18" x2="18" y2="13"/></svg></button>
+            <div class="art-dots" id="artDots"></div>
           </div>
-
-          <canvas id="mainVisualizer" class="visualizer-canvas" width="600" height="84"></canvas>
-          <button id="visOffPill" type="button" class="vis-off-pill hidden">Animasyon Kapalı • Açmak için dokun</button>
 
           <div class="player-meta">
             <div class="player-meta-text">
@@ -1632,8 +1886,13 @@
 
   <!-- Fullscreen Share / Screenshot View -->
   <div id="fsOverlay" class="fs-overlay">
-    <div class="fs-art">
-      <img id="fsArtImg" src="" alt="Albüm Kapağı" />
+    <div class="fs-art" id="fsArtBox" data-art-style="0">
+      <div class="art-bg" id="fsArtBg"></div>
+      <div class="art-frame">
+        <img id="fsArtImg" src="" alt="Albüm Kapağı" />
+        <div class="art-vinyl-hole"></div>
+        <div class="art-caption" id="fsArtCaption"></div>
+      </div>
     </div>
     <div style="max-width:340px;">
       <div id="fsTitle" style="font-size:21px;font-weight:700;letter-spacing:-0.02em;margin-bottom:4px;">Şarkı Seçilmedi</div>
@@ -1707,7 +1966,18 @@
         return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
       }
 
-      function generateArtworkDataUrl(title, artist) {
+      const ART_STYLES = [
+        'Tam Kare',
+        'Dönen Plak',
+        'Cam Çerçeve',
+        'Yuvarlak Küre',
+        'Polaroid Kart',
+        'CD Kutusu',
+        'Sinematik Kart',
+        'Galeri Çerçeve'
+      ];
+
+      function generateArtworkDataUrl(title, artist, styleIdx = 0) {
         const canvas = document.createElement('canvas');
         canvas.width = 512;
         canvas.height = 512;
@@ -1717,28 +1987,182 @@
         const seed = (title || 'Ritim') + (artist || '');
         for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
         const h1 = Math.abs(hash) % 360;
-        const h2 = (h1 + 48) % 360;
-
-        const grad = ctx.createLinearGradient(0, 0, 512, 512);
-        grad.addColorStop(0, `hsl(${h1}, 72%, 44%)`);
-        grad.addColorStop(1, `hsl(${h2}, 78%, 24%)`);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 512, 512);
-
-        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-        ctx.lineWidth = 3;
-        for (let r = 80; r <= 220; r += 35) {
-          ctx.beginPath();
-          ctx.arc(256, 256, r, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
+        const h2 = (h1 + 52) % 360;
+        const h3 = (h1 + 140) % 360;
         const letter = (title || 'R').trim().charAt(0).toUpperCase() || '♪';
-        ctx.fillStyle = 'rgba(255,255,255,0.92)';
-        ctx.font = 'bold 168px system-ui, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(letter, 256, 264);
+        const s = ((styleIdx % ART_STYLES.length) + ART_STYLES.length) % ART_STYLES.length;
+
+        if (s === 1) {
+          ctx.fillStyle = '#090b10';
+          ctx.fillRect(0, 0, 512, 512);
+          const vg = ctx.createRadialGradient(256, 256, 40, 256, 256, 246);
+          vg.addColorStop(0, '#1e222d');
+          vg.addColorStop(0.5, '#0d0f15');
+          vg.addColorStop(1, '#181b24');
+          ctx.fillStyle = vg;
+          ctx.beginPath(); ctx.arc(256, 256, 244, 0, Math.PI * 2); ctx.fill();
+          for (let r = 98; r <= 232; r += 8) {
+            ctx.strokeStyle = r % 16 === 0 ? 'rgba(255,255,255,0.09)' : 'rgba(255,255,255,0.035)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.arc(256, 256, r, 0, Math.PI * 2); ctx.stroke();
+          }
+          const lg = ctx.createLinearGradient(160, 160, 352, 352);
+          lg.addColorStop(0, `hsl(${h1}, 82%, 52%)`);
+          lg.addColorStop(1, `hsl(${h2}, 82%, 34%)`);
+          ctx.fillStyle = lg;
+          ctx.beginPath(); ctx.arc(256, 256, 86, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.font = 'bold 58px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(letter, 256, 258);
+          ctx.fillStyle = '#0b0d14';
+          ctx.beginPath(); ctx.arc(256, 256, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(256, 256, 16, 0, Math.PI * 2); ctx.stroke();
+        } else if (s === 2) {
+          ctx.fillStyle = '#080b14';
+          ctx.fillRect(0, 0, 512, 512);
+          const g1 = ctx.createRadialGradient(170, 170, 20, 170, 170, 260);
+          g1.addColorStop(0, `hsla(${h1}, 92%, 58%, 0.72)`);
+          g1.addColorStop(1, 'transparent');
+          ctx.fillStyle = g1; ctx.fillRect(0, 0, 512, 512);
+          const g2 = ctx.createRadialGradient(350, 350, 20, 350, 350, 250);
+          g2.addColorStop(0, `hsla(${h2}, 92%, 54%, 0.65)`);
+          g2.addColorStop(1, 'transparent');
+          ctx.fillStyle = g2; ctx.fillRect(0, 0, 512, 512);
+          ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(256, 256, 146, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.beginPath(); ctx.arc(256, 256, 144, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 148px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(letter, 256, 264);
+        } else if (s === 3) {
+          const bg = ctx.createLinearGradient(0, 0, 0, 512);
+          bg.addColorStop(0, `hsl(${h1}, 42%, 14%)`);
+          bg.addColorStop(1, `hsl(${h2}, 48%, 9%)`);
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+          const barGrad = ctx.createLinearGradient(0, 100, 0, 412);
+          barGrad.addColorStop(0, `hsl(${h1}, 88%, 62%)`);
+          barGrad.addColorStop(1, `hsl(${h2}, 88%, 48%)`);
+          ctx.fillStyle = barGrad;
+          for (let i = 0; i < 24; i++) {
+            const dist = Math.abs(i - 11.5) / 12;
+            const amp = 45 + (1 - dist) * 190 + Math.abs(Math.sin(i * 1.4 + h1)) * 75;
+            const x = 44 + i * 18;
+            ctx.beginPath(); ctx.roundRect(x, 256 - amp / 2, 10, amp, 5); ctx.fill();
+          }
+          ctx.fillStyle = 'rgba(10,12,18,0.75)';
+          ctx.beginPath(); ctx.arc(256, 256, 56, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(256, 256, 56, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 54px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(letter, 256, 259);
+        } else if (s === 4) {
+          ctx.fillStyle = `hsl(${h1}, 60%, 22%)`;
+          ctx.fillRect(0, 0, 512, 512);
+          const polys = [
+            [[0,0],[512,0],[256,256]],
+            [[512,0],[512,512],[256,256]],
+            [[512,512],[0,512],[256,256]],
+            [[0,512],[0,0],[256,256]]
+          ];
+          const hues = [h1, h2, h3, (h1 + 25) % 360];
+          polys.forEach((pts, idx) => {
+            ctx.fillStyle = `hsla(${hues[idx]}, 76%, ${38 + idx * 7}%, 0.9)`;
+            ctx.beginPath();
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            ctx.lineTo(pts[1][0], pts[1][1]);
+            ctx.lineTo(pts[2][0], pts[2][1]);
+            ctx.closePath(); ctx.fill();
+          });
+          ctx.fillStyle = 'rgba(255,255,255,0.12)';
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(256, 0); ctx.lineTo(0, 256); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.94)';
+          ctx.font = 'bold 140px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(letter, 256, 264);
+        } else if (s === 5) {
+          const bg = ctx.createLinearGradient(0, 0, 512, 512);
+          bg.addColorStop(0, `hsl(${h1}, 55%, 24%)`);
+          bg.addColorStop(1, `hsl(${h2}, 55%, 14%)`);
+          ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = '#181b22';
+          ctx.beginPath(); ctx.roundRect(46, 116, 420, 280, 22); ctx.fill();
+          ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.roundRect(46, 116, 420, 280, 22); ctx.stroke();
+          ctx.fillStyle = `hsl(${h1}, 78%, 62%)`;
+          ctx.beginPath(); ctx.roundRect(74, 144, 364, 110, 10); ctx.fill();
+          ctx.fillStyle = '#11151d';
+          ctx.font = 'bold 34px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText((title || 'Ritim').slice(0, 16), 256, 182);
+          ctx.fillStyle = '#1f2430';
+          ctx.beginPath(); ctx.roundRect(126, 268, 260, 74, 37); ctx.fill();
+          [176, 336].forEach((cx) => {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath(); ctx.arc(cx, 305, 24, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#181b22';
+            ctx.beginPath(); ctx.arc(cx, 305, 11, 0, Math.PI * 2); ctx.fill();
+          });
+        } else if (s === 6) {
+          ctx.fillStyle = '#050711';
+          ctx.fillRect(0, 0, 512, 512);
+          const n1 = ctx.createRadialGradient(256, 256, 30, 256, 256, 250);
+          n1.addColorStop(0, `hsla(${h1}, 86%, 55%, 0.6)`);
+          n1.addColorStop(0.55, `hsla(${h2}, 82%, 35%, 0.35)`);
+          n1.addColorStop(1, 'transparent');
+          ctx.fillStyle = n1; ctx.fillRect(0, 0, 512, 512);
+          for (let i = 0; i < 42; i++) {
+            const sx = ((i * 97 + Math.abs(hash)) % 472) + 20;
+            const sy = ((i * 151 + Math.abs(hash) * 3) % 472) + 20;
+            ctx.fillStyle = `rgba(255,255,255,${0.35 + (i % 5) * 0.14})`;
+            ctx.beginPath(); ctx.arc(sx, sy, 1 + (i % 3), 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(256, 256, 195, 76, -0.38, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#fff';
+          ctx.font = 'bold 136px system-ui, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(letter, 256, 262);
+        } else if (s === 7) {
+          const mg = ctx.createLinearGradient(0, 512, 512, 0);
+          mg.addColorStop(0, `hsl(${h1}, 65%, 86%)`);
+          mg.addColorStop(0.5, `hsl(${h2}, 70%, 74%)`);
+          mg.addColorStop(1, `hsl(${h3}, 68%, 62%)`);
+          ctx.fillStyle = mg; ctx.fillRect(0, 0, 512, 512);
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+          ctx.font = '800 180px system-ui, sans-serif';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+          ctx.fillText(letter, 46, 36);
+          ctx.fillStyle = `hsl(${h1}, 82%, 44%)`;
+          ctx.beginPath(); ctx.arc(432, 432, 28, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+          ctx.font = '600 28px system-ui, sans-serif';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+          ctx.fillText((title || 'Ritim').slice(0, 22), 46, 456);
+        } else {
+          const grad = ctx.createLinearGradient(0, 0, 512, 512);
+          grad.addColorStop(0, `hsl(${h1}, 72%, 44%)`);
+          grad.addColorStop(1, `hsl(${h2}, 78%, 24%)`);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 512, 512);
+          ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+          ctx.lineWidth = 3;
+          for (let r = 80; r <= 220; r += 35) {
+            ctx.beginPath();
+            ctx.arc(256, 256, r, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.font = 'bold 168px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(letter, 256, 264);
+        }
 
         return canvas.toDataURL('image/png');
       }
@@ -1950,6 +2374,7 @@
         theme: safeLS.get('ritim_theme', 'system'),
         accentColor: safeLS.get('ritim_accent', '#0ea5e9'),
         visMode: Number(safeLS.get('ritim_vis', 0)) % 10,
+        artStyle: Number(safeLS.get('ritim_art_style', 0)) % 8,
         visEnabled: safeLS.get('ritim_vis_enabled', true),
         eqEnabled: false,
         liveAudioAnalysis: safeLS.get('ritim_live_fft_v2', false),
@@ -2378,8 +2803,8 @@
         const nextIdx = (idx + 1) % state.queue.length;
         if (state.queue[nextIdx]) prewarmTrackUrl(state.queue[nextIdx]);
 
-        const artUrl = track.cover || generateArtworkDataUrl(track.title, track.artist);
-        $('playerArt').src = artUrl;
+        const artUrl = getDisplayArtwork(track);
+        applyArtPresentation(track, artUrl);
         $('miniArt').src = artUrl;
         $('playerTitle').textContent = track.title;
         $('playerArtist').textContent = `${track.artist} • ${track.album || 'Yerel Kütüphane'}`;
@@ -2580,6 +3005,65 @@
       });
 
       // ---------- UI Helpers ----------
+      function getDisplayArtwork(track) {
+        if (!track) return generateArtworkDataUrl('Ritim', '', 0);
+        return track.cover || generateArtworkDataUrl(track.title, track.artist, 0);
+      }
+
+      let artDotsTimer = null;
+      function showArtDotsBriefly() {
+        const dotsEl = $('artDots');
+        if (!dotsEl) return;
+        dotsEl.classList.add('visible');
+        if (artDotsTimer) clearTimeout(artDotsTimer);
+        artDotsTimer = setTimeout(() => {
+          dotsEl.classList.remove('visible');
+          artDotsTimer = null;
+        }, 2000);
+      }
+
+      function renderArtDots() {
+        const dotsEl = $('artDots');
+        if (!dotsEl) return;
+        dotsEl.innerHTML = ART_STYLES.map((_, i) => `<span class="art-dot ${i === state.artStyle ? 'active' : ''}"></span>`).join('');
+        showArtDotsBriefly();
+      }
+
+      function syncVinylState() {
+        const playing = !audio.paused;
+        const card = $('artCard');
+        const fsBox = $('fsArtBox');
+        if (card) {
+          card.dataset.artStyle = String(state.artStyle);
+          card.classList.toggle('is-playing-art', playing);
+        }
+        if (fsBox) {
+          fsBox.dataset.artStyle = String(state.artStyle);
+          fsBox.classList.toggle('is-playing-art', playing);
+        }
+      }
+
+      function applyArtPresentation(track, artUrl) {
+        const url = artUrl || getDisplayArtwork(track);
+        const caption = track ? `${track.title}${track.artist ? ' • ' + track.artist : ''}` : 'Müzik Çalar';
+        if ($('playerArt')) $('playerArt').src = url;
+        if ($('playerArtBg')) $('playerArtBg').style.backgroundImage = `url("${url}")`;
+        if ($('playerArtCaption')) $('playerArtCaption').textContent = caption;
+        if ($('fsArtImg')) $('fsArtImg').src = url;
+        if ($('fsArtBg')) $('fsArtBg').style.backgroundImage = `url("${url}")`;
+        if ($('fsArtCaption')) $('fsArtCaption').textContent = caption;
+        renderArtDots();
+        syncVinylState();
+      }
+
+      function switchArtStyle(delta) {
+        state.artStyle = ((state.artStyle + delta) % ART_STYLES.length + ART_STYLES.length) % ART_STYLES.length;
+        safeLS.set('ritim_art_style', state.artStyle);
+        const tr = getCurrentTrack();
+        applyArtPresentation(tr, getDisplayArtwork(tr));
+        toast(`${state.artStyle + 1}/${ART_STYLES.length} • ${ART_STYLES[state.artStyle]}`);
+      }
+
       function updatePlayIcons() {
         const playing = !audio.paused;
         $('playIcon').classList.toggle('hidden', playing);
@@ -2589,6 +3073,7 @@
         $('abPlayIcon').classList.toggle('hidden', playing);
         $('abPauseIcon').classList.toggle('hidden', !playing);
         $('abPlayLabel').textContent = playing ? 'Durdur' : 'Oynat';
+        syncVinylState();
       }
 
       function updateBadges() {
@@ -3513,7 +3998,11 @@
 
         const mainCanvas = $('mainVisualizer');
         if (mainCanvas && mainCanvas.offsetParent !== null) {
+          const mctx = mainCanvas.getContext('2d');
+          mctx.save();
+          mctx.globalAlpha = 0.84;
           renderVisFrame(mainCanvas, state.visMode, freqData, isPlaying, c1, c2);
+          mctx.restore();
         }
 
         if ($('visModalBackdrop').classList.contains('open')) {
@@ -4205,7 +4694,58 @@
           toast('Kilit ekranı yenilendi');
         });
 
-        $('mainVisualizer').addEventListener('click', openVisModal);
+        const artCardEl = $('artCard');
+        if (artCardEl) {
+          let swipeStartX = null;
+          let swipeStartY = null;
+          let swipeDeltaX = 0;
+          let didSwipe = false;
+          const onSwipeStart = (x, y) => {
+            showArtDotsBriefly();
+            swipeStartX = x;
+            swipeStartY = y;
+            swipeDeltaX = 0;
+            didSwipe = false;
+            $('playerArtFrame').style.transition = 'none';
+          };
+          const onSwipeMove = (x, y) => {
+            if (swipeStartX === null) return;
+            const dx = x - swipeStartX;
+            const dy = y - swipeStartY;
+            if (Math.abs(dx) > Math.abs(dy)) {
+              swipeDeltaX = dx;
+              $('playerArtFrame').style.transform = `translateX(${Math.max(-44, Math.min(44, dx * 0.35))}px)`;
+            }
+          };
+          const onSwipeEnd = () => {
+            if (swipeStartX === null) return;
+            $('playerArtFrame').style.transition = 'transform 0.22s ease, opacity 0.22s ease';
+            $('playerArtFrame').style.transform = '';
+            if (Math.abs(swipeDeltaX) > 12) { didSwipe = true; artCardEl.dataset.justSwiped = '1'; setTimeout(() => { artCardEl.dataset.justSwiped = '0'; }, 80); }
+            if (Math.abs(swipeDeltaX) > 36) {
+              switchArtStyle(swipeDeltaX < 0 ? 1 : -1);
+            }
+            swipeStartX = null;
+            swipeStartY = null;
+            swipeDeltaX = 0;
+          };
+          artCardEl.addEventListener('touchstart', (e) => {
+            if (e.touches && e.touches[0]) onSwipeStart(e.touches[0].clientX, e.touches[0].clientY);
+          }, { passive: true });
+          artCardEl.addEventListener('touchmove', (e) => {
+            if (e.touches && e.touches[0]) onSwipeMove(e.touches[0].clientX, e.touches[0].clientY);
+          }, { passive: true });
+          artCardEl.addEventListener('touchend', onSwipeEnd);
+          artCardEl.addEventListener('mousedown', (e) => onSwipeStart(e.clientX, e.clientY));
+          window.addEventListener('mousemove', (e) => { if (swipeStartX !== null) onSwipeMove(e.clientX, e.clientY); });
+          window.addEventListener('mouseup', onSwipeEnd);
+        }
+
+        $('mainVisualizer').addEventListener('click', (e) => {
+          if (e && e.detail === 0) { openVisModal(); return; }
+          if (artCardEl && artCardEl.dataset.justSwiped === '1') { artCardEl.dataset.justSwiped = '0'; return; }
+          openVisModal();
+        });
         $('visCloseModalBtn').addEventListener('click', closeVisModal);
         $('visOffPill').addEventListener('click', openVisModal);
         $('visDisableBtn').addEventListener('click', () => {
@@ -4218,7 +4758,7 @@
 
         function openFullscreenView() {
           const tr = getCurrentTrack();
-          $('fsArtImg').src = $('playerArt').src || '';
+          applyArtPresentation(tr, $('playerArt').src || '');
           $('fsTitle').textContent = tr ? tr.title : 'Şarkı Seçilmedi';
           $('fsArtist').textContent = tr ? `${tr.artist}${tr.album ? ' • ' + tr.album : ''}` : 'Müzik Çalar';
           const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
@@ -4234,7 +4774,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v2.7)`,
+            `Müzik Çalar Teşhis Raporu (v3.2)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
