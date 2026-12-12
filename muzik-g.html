@@ -1474,7 +1474,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.2</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.3</span></div>
         </div>
       </div>
 
@@ -1893,6 +1893,7 @@
         <div class="art-vinyl-hole"></div>
         <div class="art-caption" id="fsArtCaption"></div>
       </div>
+      <canvas id="fsVisualizer" class="visualizer-canvas" width="600" height="96"></canvas>
     </div>
     <div style="max-width:340px;">
       <div id="fsTitle" style="font-size:21px;font-weight:700;letter-spacing:-0.02em;margin-bottom:4px;">Şarkı Seçilmedi</div>
@@ -3630,8 +3631,10 @@
 
       function applyVisVisibility() {
         const cv = $('mainVisualizer');
+        const fsCv = $('fsVisualizer');
         const pill = $('visOffPill');
         if (cv) cv.classList.toggle('hidden', !state.visEnabled);
+        if (fsCv) fsCv.classList.toggle('hidden', !state.visEnabled);
         if (pill) pill.classList.toggle('hidden', state.visEnabled);
       }
 
@@ -4003,6 +4006,16 @@
           mctx.globalAlpha = 0.84;
           renderVisFrame(mainCanvas, state.visMode, freqData, isPlaying, c1, c2);
           mctx.restore();
+        }
+
+        const fsOverlay = $('fsOverlay');
+        const fsCanvas = $('fsVisualizer');
+        if (fsOverlay && fsOverlay.classList.contains('open') && fsCanvas && fsCanvas.offsetParent !== null) {
+          const fctx = fsCanvas.getContext('2d');
+          fctx.save();
+          fctx.globalAlpha = 0.84;
+          renderVisFrame(fsCanvas, state.visMode, freqData, isPlaying, c1, c2);
+          fctx.restore();
         }
 
         if ($('visModalBackdrop').classList.contains('open')) {
@@ -4774,7 +4787,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v3.2)`,
+            `Müzik Çalar Teşhis Raporu (v3.3)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
