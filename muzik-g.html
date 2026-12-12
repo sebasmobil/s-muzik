@@ -1211,7 +1211,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v1.9</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.0</span></div>
         </div>
       </div>
 
@@ -1994,7 +1994,10 @@
         }, 50);
       }
 
+      const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
       function ensureWebAudio() {
+        if (isIOSDevice) return false;
         if (audioCtx) return true;
         try {
           const AC = window.AudioContext || window.webkitAudioContext;
@@ -2265,7 +2268,7 @@
         if (!fadeInTimer) applyOutputVolume(state.muted ? 0 : state.volume);
         pendingAutoPlay = true;
         if (state.liveAudioAnalysis && !audioCtx) ensureWebAudio();
-        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) audioCtx.resume().catch(() => {});
         if (keepAlive.paused) keepAlive.play().catch(() => {});
         audio.play().then(() => {
           pendingAutoPlay = false;
@@ -2510,6 +2513,7 @@
       audio.addEventListener('ended', () => {
         logDiag('audio:ended');
         if (state.sleepTimer.mode === 'end') {
+          logDiag('sleep:expired', 'mode=end');
           clearSleepTimer();
           pauseAudio();
           toast('Uyku zamanlayıcısı: Şarkı bitiminde durduruldu');
@@ -2536,7 +2540,7 @@
       });
 
       document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && audioCtx && audioCtx.state === 'suspended' && !audio.paused) {
+        if (!document.hidden && audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') && !audio.paused) {
           audioCtx.resume().catch(() => {});
         }
       });
@@ -2995,7 +2999,7 @@
           b.addEventListener('click', () => {
             state.eqPreset = name;
             state.eqGains = [...EQ_PRESETS[name]];
-            if (!state.eqEnabled) { state.eqEnabled = true; $('eqToggle').checked = true; ensureWebAudio(); }
+            if (!state.eqEnabled) { if (isIOSDevice) { toast('iOS arka plan çalması için Ekolayzır kapalı'); return; } state.eqEnabled = true; $('eqToggle').checked = true; ensureWebAudio(); }
             applyEQ();
             renderEQ();
           });
@@ -3018,7 +3022,7 @@
             state.eqGains[idx] = Number(inp.value);
             state.eqPreset = 'Özel';
             wrap.querySelector('.eq-db').textContent = `${state.eqGains[idx] > 0 ? '+' : ''}${state.eqGains[idx]}`;
-            if (!state.eqEnabled) { state.eqEnabled = true; $('eqToggle').checked = true; ensureWebAudio(); }
+            if (!state.eqEnabled) { if (isIOSDevice) { toast('iOS arka plan çalması için Ekolayzır kapalı'); return; } state.eqEnabled = true; $('eqToggle').checked = true; ensureWebAudio(); }
             applyEQ();
           });
           bandsEl.appendChild(wrap);
@@ -3796,8 +3800,15 @@
           toast('A-B döngüsü iptal edildi');
         });
 
-        $('liveFftToggle').checked = state.liveAudioAnalysis;
+        $('liveFftToggle').checked = isIOSDevice ? false : state.liveAudioAnalysis;
         $('liveFftToggle').addEventListener('change', (e) => {
+          if (isIOSDevice && e.target.checked) {
+            e.target.checked = false;
+            state.liveAudioAnalysis = false;
+            safeLS.set('ritim_live_fft_v2', false);
+            toast('iOS arka plan çalmasını korumak için Canlı Analiz kapalı');
+            return;
+          }
           state.liveAudioAnalysis = e.target.checked;
           safeLS.set('ritim_live_fft_v2', state.liveAudioAnalysis);
           if (state.liveAudioAnalysis && !audioCtx) ensureWebAudio();
@@ -3805,6 +3816,12 @@
         });
 
         $('eqToggle').addEventListener('change', (e) => {
+          if (isIOSDevice && e.target.checked) {
+            e.target.checked = false;
+            state.eqEnabled = false;
+            toast('iOS arka plan çalmasını korumak için Ekolayzır kapalı');
+            return;
+          }
           state.eqEnabled = e.target.checked;
           if (state.eqEnabled) ensureWebAudio();
           applyEQ();
@@ -3951,7 +3968,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v1.4)`,
+            `Müzik Çalar Teşhis Raporu (v2.0)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
