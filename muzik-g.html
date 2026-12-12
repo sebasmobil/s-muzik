@@ -1211,7 +1211,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.2</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.5</span></div>
         </div>
       </div>
 
@@ -1361,7 +1361,6 @@
               <option value="duration_desc">Süre (Uzun → Kısa)</option>
             </select>
           </div>
-          <button id="deletePlaylistBtn" class="btn-secondary hidden" style="padding:7px 12px;font-size:12px;color:var(--danger);">Listeyi Sil</button>
         </div>
 
         <div id="trackList" class="track-list"></div>
@@ -2647,7 +2646,6 @@
           b.classList.toggle('active', b.dataset.view === state.libView);
         });
         renderPlaylistsPills();
-        $('deletePlaylistBtn').classList.toggle('hidden', state.libView !== 'playlist');
         safeLS.set('ritim_last_lib_view', state.libView);
         safeLS.set('ritim_last_playlist_id', state.activePlaylistId || '');
       }
@@ -2664,6 +2662,9 @@
                 <div style="font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(pl.name)}</div>
                 <div style="font-size:12px;color:var(--text-muted);">${pl.trackIds.length} şarkı</div>
               </div>
+              <button type="button" class="ctrl-btn pl-edit-btn" data-edit-id="${pl.id}" style="width:34px;height:34px;color:var(--accent);" title="Liste Adını Düzenle">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              </button>
               <button type="button" class="ctrl-btn pl-del-btn" data-del-id="${pl.id}" style="width:34px;height:34px;color:var(--danger);" title="Listeyi Sil">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="17" height="17"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
               </button>
@@ -2685,12 +2686,32 @@
         const bindManagerRows = () => {
           document.querySelectorAll('#plManagerList .pl-manager-row').forEach((row) => {
             row.addEventListener('click', (e) => {
-              if (e.target.closest('.pl-del-btn')) return;
+              if (e.target.closest('.pl-del-btn, .pl-edit-btn')) return;
               state.libView = 'playlist';
               state.activePlaylistId = row.dataset.plId;
               updateFilterPills();
               renderTracks();
               $('modalCancel').click();
+            });
+          });
+          document.querySelectorAll('#plManagerList .pl-edit-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const editId = btn.dataset.editId;
+              const pl = state.playlists.find(p => p.id === editId);
+              if (!pl) return;
+              openModal(
+                'Liste Adını Düzenle',
+                `<input id="plRenameInput" type="text" value="${escapeHtml(pl.name)}" placeholder="Liste adı..." />`,
+                async () => {
+                  const newName = $('plRenameInput').value.trim();
+                  if (!newName) { toast('Liste adı boş olamaz'); return false; }
+                  pl.name = newName;
+                  await dbPut('playlists', pl);
+                  updateFilterPills();
+                  renderTracks();
+                  toast('Liste adı güncellendi');
+                }
+              );
             });
           });
           document.querySelectorAll('#plManagerList .pl-del-btn').forEach((btn) => {
@@ -2859,12 +2880,13 @@
       }
 
       // ---------- Modal ----------
-      function openModal(title, bodyHtml, onConfirm, hideConfirm = false) {
+      function openModal(title, bodyHtml, onConfirm, hideConfirm = false, cancelText = 'İptal') {
         $('modalTitle').textContent = title;
         $('modalBody').innerHTML = bodyHtml;
         $('modalBackdrop').classList.add('open');
         const confirmBtn = $('modalConfirm');
         const cancelBtn = $('modalCancel');
+        cancelBtn.textContent = cancelText;
         confirmBtn.classList.toggle('hidden', !!hideConfirm);
         const cleanup = () => {
           $('modalBackdrop').classList.remove('open');
@@ -3502,7 +3524,8 @@
             </div>
           </div>`,
           null,
-          true
+          true,
+          'Kapat'
         );
         document.querySelectorAll('.sleep-modal-btn').forEach((b) => {
           b.addEventListener('click', () => {
@@ -3755,6 +3778,10 @@
             if (pt === 'b' && state.abLoop.a !== null && nextVal <= state.abLoop.a + 0.2) nextVal = Math.min(dur, Math.round((state.abLoop.a + 0.2) * 10) / 10);
             state.abLoop[pt] = nextVal;
             renderABUI();
+            audio.currentTime = Math.max(0, nextVal - 2);
+            syncProgressUI();
+            updateMediaPositionState();
+            if (audio.paused) playAudio();
           });
         });
 
@@ -3861,24 +3888,6 @@
 
 
 
-        $('deletePlaylistBtn').addEventListener('click', () => {
-          const id = state.activePlaylistId;
-          const pl = state.playlists.find(p => p.id === id);
-          if (!id || !pl) return;
-          openModal(
-            'Listeyi Sil',
-            `<p style="font-size:14px;color:var(--text-muted);"><strong>${escapeHtml(pl.name)}</strong> çalma listesi silinsin mi?</p>`,
-            async () => {
-              state.playlists = state.playlists.filter(p => p.id !== id);
-              await dbDelete('playlists', id);
-              state.libView = 'all';
-              state.activePlaylistId = null;
-              updateFilterPills();
-              renderTracks();
-              toast('Çalma listesi silindi');
-            }
-          );
-        });
 
         $('colorThemeBtn').addEventListener('click', () => {
           const presets = ['#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#f97316', '#84cc16'];
@@ -3965,7 +3974,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v2.2)`,
+            `Müzik Çalar Teşhis Raporu (v2.5)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
