@@ -697,6 +697,20 @@
       color: var(--accent);
     }
 
+    .track-select-cb {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    #libSelectBtn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
     .sort-icon-btn select {
       position: absolute;
       inset: 0;
@@ -1211,7 +1225,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.6</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.7</span></div>
         </div>
       </div>
 
@@ -1360,6 +1374,18 @@
               <option value="duration_asc">Süre (Kısa → Uzun)</option>
               <option value="duration_desc">Süre (Uzun → Kısa)</option>
             </select>
+          </div>
+          <button id="libSelectBtn" type="button" class="btn-secondary" style="padding:7px 12px;font-size:12px;">Seç</button>
+        </div>
+
+        <div id="libBulkBar" class="hidden" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:var(--bg-elev);border:1px solid var(--border);">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button id="bulkSelectAllBtn" type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;">Tümünü Seç</button>
+            <span id="bulkCountLabel" style="font-size:12px;color:var(--text-muted);font-weight:600;">0 seçili</span>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <button id="bulkRemoveCtxBtn" type="button" class="btn-secondary hidden" style="padding:5px 10px;font-size:12px;">Listeden Çıkar</button>
+            <button id="bulkDeleteLibBtn" type="button" class="btn-secondary" style="padding:5px 10px;font-size:12px;color:var(--danger);">Kütüphaneden Sil</button>
           </div>
         </div>
 
@@ -1910,6 +1936,8 @@
         currentIndex: -1,
         activeTab: 'player',
         libView: 'all',
+        selectMode: false,
+        selectedIds: new Set(),
         activePlaylistId: null,
         searchQuery: '',
         libSort: safeLS.get('ritim_lib_sort', 'added_desc'),
@@ -2758,10 +2786,43 @@
         });
       }
 
+      function syncBulkBar(filteredList = null) {
+        const list = filteredList || getFilteredTracks();
+        const selBtn = $('libSelectBtn');
+        const bar = $('libBulkBar');
+        if (!selBtn || !bar) return;
+        selBtn.classList.toggle('active', state.selectMode);
+        selBtn.textContent = state.selectMode ? 'Bitti' : 'Seç';
+        bar.classList.toggle('hidden', !state.selectMode);
+        if (!state.selectMode) return;
+
+        const selectedVisibleCount = list.filter(t => state.selectedIds.has(t.id)).length;
+        const allSelected = list.length > 0 && selectedVisibleCount === list.length;
+        $('bulkSelectAllBtn').textContent = allSelected ? 'Seçimi Kaldır' : 'Tümünü Seç';
+        $('bulkCountLabel').textContent = `${state.selectedIds.size} seçili`;
+
+        const ctxBtn = $('bulkRemoveCtxBtn');
+        if (state.libView === 'playlist') {
+          ctxBtn.textContent = 'Listeden Çıkar';
+          ctxBtn.classList.remove('hidden');
+        } else if (state.libView === 'queue') {
+          ctxBtn.textContent = 'Sıradan Çıkar';
+          ctxBtn.classList.remove('hidden');
+        } else if (state.libView === 'favorites') {
+          ctxBtn.textContent = 'Favorilerden Çıkar';
+          ctxBtn.classList.remove('hidden');
+        } else {
+          ctxBtn.classList.add('hidden');
+        }
+        ctxBtn.disabled = state.selectedIds.size === 0;
+        $('bulkDeleteLibBtn').disabled = state.selectedIds.size === 0;
+      }
+
       function renderTracks() {
         const container = $('trackList');
         const list = getFilteredTracks();
         const cur = getCurrentTrack();
+        syncBulkBar(list);
         container.innerHTML = '';
 
         if (!list.length) {
@@ -2772,16 +2833,18 @@
         list.forEach((tr, idx) => {
           const row = document.createElement('div');
           const isCur = cur && cur.id === tr.id;
+          const isSel = state.selectMode && state.selectedIds.has(tr.id);
           row.className = 'track-row' + (isCur ? ' playing' : '');
           const art = tr.cover || generateArtworkDataUrl(tr.title, tr.artist);
           row.innerHTML = `
+            ${state.selectMode ? `<input type="checkbox" class="track-select-cb" ${isSel ? 'checked' : ''} aria-label="Seç" />` : ''}
             <img class="track-art" src="${art}" alt="" />
             <div class="track-info">
               <div class="track-title">${escapeHtml(tr.title)}</div>
               <div class="track-sub">${escapeHtml(tr.artist)} • ${escapeHtml(tr.album || 'Yerel')}</div>
             </div>
             <div class="track-dur">${fmtTime(tr.duration)}</div>
-            <div class="track-actions">
+            <div class="track-actions ${state.selectMode ? 'hidden' : ''}">
               <button class="act-fav ${tr.favorite ? 'fav-active' : ''}" title="Favori">
                 <svg viewBox="0 0 24 24" fill="${tr.favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
               </button>
@@ -2794,6 +2857,14 @@
             </div>
           `;
           row.addEventListener('click', (e) => {
+            if (state.selectMode) {
+              if (state.selectedIds.has(tr.id)) state.selectedIds.delete(tr.id);
+              else state.selectedIds.add(tr.id);
+              const cb = row.querySelector('.track-select-cb');
+              if (cb) cb.checked = state.selectedIds.has(tr.id);
+              syncBulkBar(list);
+              return;
+            }
             if (e.target.closest('.track-actions')) return;
             if (state.libView === 'queue') loadTrackAt(idx, true);
             else setQueueAndPlay(list, idx);
@@ -3595,6 +3666,108 @@
           renderTracks();
         });
 
+        $('libSelectBtn').addEventListener('click', () => {
+          state.selectMode = !state.selectMode;
+          if (!state.selectMode) state.selectedIds.clear();
+          renderTracks();
+        });
+
+        $('bulkSelectAllBtn').addEventListener('click', () => {
+          const list = getFilteredTracks();
+          const allSelected = list.length > 0 && list.every(t => state.selectedIds.has(t.id));
+          if (allSelected) {
+            list.forEach(t => state.selectedIds.delete(t.id));
+          } else {
+            list.forEach(t => state.selectedIds.add(t.id));
+          }
+          renderTracks();
+        });
+
+        $('bulkRemoveCtxBtn').addEventListener('click', async () => {
+          const ids = new Set(state.selectedIds);
+          if (!ids.size) return;
+          if (state.libView === 'playlist' && state.activePlaylistId) {
+            const pl = state.playlists.find(p => p.id === state.activePlaylistId);
+            if (!pl) return;
+            const count = pl.trackIds.filter(id => ids.has(id)).length;
+            openModal(
+              'Listeden Çıkar',
+              `<p style="font-size:14px;color:var(--text-muted);"><strong>${count} şarkı</strong> "${escapeHtml(pl.name)}" listesinden çıkarılsın mı?</p>`,
+              async () => {
+                pl.trackIds = pl.trackIds.filter(id => !ids.has(id));
+                await dbPut('playlists', pl);
+                state.selectMode = false;
+                state.selectedIds.clear();
+                updateFilterPills();
+                renderTracks();
+                toast(`${count} şarkı listeden çıkarıldı`);
+              }
+            );
+          } else if (state.libView === 'queue') {
+            const cur = getCurrentTrack();
+            const count = state.queue.filter(t => ids.has(t.id)).length;
+            state.queue = state.queue.filter(t => !ids.has(t.id));
+            if (cur) state.currentIndex = state.queue.findIndex(t => t.id === cur.id);
+            savePlaybackSnapshot(true);
+            state.selectMode = false;
+            state.selectedIds.clear();
+            updateBadges();
+            renderTracks();
+            toast(`${count} şarkı sıradan çıkarıldı`);
+          } else if (state.libView === 'favorites') {
+            let count = 0;
+            for (const tr of state.tracks) {
+              if (ids.has(tr.id) && tr.favorite) {
+                tr.favorite = false;
+                await dbPut('tracks', tr);
+                count++;
+              }
+            }
+            state.selectMode = false;
+            state.selectedIds.clear();
+            updateBadges();
+            updateFavIcon();
+            renderTracks();
+            toast(`${count} şarkı favorilerden çıkarıldı`);
+          }
+        });
+
+        $('bulkDeleteLibBtn').addEventListener('click', () => {
+          const ids = new Set(state.selectedIds);
+          if (!ids.size) return;
+          openModal(
+            'Kütüphaneden Sil',
+            `<p style="font-size:14px;color:var(--text-muted);">Seçili <strong>${ids.size} şarkı</strong> kütüphaneden ve tüm listelerden kalıcı olarak silinsin mi?</p>`,
+            async () => {
+              const cur = getCurrentTrack();
+              state.tracks = state.tracks.filter(t => !ids.has(t.id));
+              state.queue = state.queue.filter(t => !ids.has(t.id));
+              for (const pl of state.playlists) {
+                const before = pl.trackIds.length;
+                pl.trackIds = pl.trackIds.filter(id => !ids.has(id));
+                if (pl.trackIds.length !== before) await dbPut('playlists', pl);
+              }
+              for (const id of ids) {
+                await dbDelete('tracks', id);
+              }
+              if (cur && ids.has(cur.id)) {
+                pauseAudio();
+                state.currentIndex = state.queue.length ? 0 : -1;
+                if (state.currentIndex >= 0) loadTrackAt(state.currentIndex, false);
+              } else if (cur) {
+                state.currentIndex = state.queue.findIndex(t => t.id === cur.id);
+              }
+              state.selectMode = false;
+              state.selectedIds.clear();
+              savePlaybackSnapshot(true);
+              updateBadges();
+              updateFilterPills();
+              renderTracks();
+              toast(`${ids.size} şarkı silindi`);
+            }
+          );
+        });
+
         document.querySelectorAll('#filterPills > .seg-btn[data-view]').forEach((b) => {
           b.addEventListener('click', () => {
             state.libView = b.dataset.view;
@@ -4061,7 +4234,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v2.6)`,
+            `Müzik Çalar Teşhis Raporu (v2.7)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
