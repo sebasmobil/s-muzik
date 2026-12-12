@@ -830,6 +830,72 @@
       font-size: clamp(10px, 2.7vw, 11px) !important;
     }
 
+    .ab-live-dot {
+      display: none;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.25);
+      flex-shrink: 0;
+    }
+
+    .ab-studio.is-active .ab-live-dot {
+      display: inline-block;
+      animation: abPulse 1.6s ease-in-out infinite;
+    }
+
+    @keyframes abPulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.28); opacity: 0.7; }
+    }
+
+    .ab-state-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .ab-state-pill.is-on {
+      border-color: rgba(34, 197, 94, 0.45);
+      background: rgba(34, 197, 94, 0.12);
+      color: #16a34a;
+    }
+
+    body.dark .ab-state-pill.is-on {
+      color: #4ade80;
+    }
+
+    .ab-state-pill.is-paused {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .ab-state-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      flex-shrink: 0;
+    }
+
+    .ab-state-pill.is-on .ab-state-dot {
+      background: #22c55e;
+      animation: abPulse 1.6s ease-in-out infinite;
+    }
+
     .ab-studio:not(.is-active) #abStatusText,
     .ab-studio #abLoopCounter,
     .ab-studio #abToggleBtn {
@@ -1567,7 +1633,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.7</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.9</span></div>
         </div>
       </div>
 
@@ -1665,6 +1731,7 @@
 
             <div id="abStudio" class="ab-studio" title="A-B Döngü Ayarları">
               <div id="abHead" class="ab-head">
+                <span class="ab-live-dot" aria-hidden="true"></span>
                 <strong style="font-size:12px;letter-spacing:0.02em;">A-B</strong>
                 <span id="abStatusText" class="hidden" style="font-size:11px;color:var(--accent);font-weight:600;font-variant-numeric:tabular-nums;"></span>
                 <span id="abLoopCounter" class="hidden" style="font-size:11px;color:var(--text-muted);font-variant-numeric:tabular-nums;"></span>
@@ -1896,6 +1963,14 @@
           <button id="abCloseModalBtn" class="btn-secondary" style="padding:6px 12px;font-size:12px;">Kapat</button>
         </div>
       </div>
+
+      <button id="abModalStateBtn" type="button" class="ab-state-pill">
+        <span style="display:inline-flex;align-items:center;gap:7px;">
+          <span class="ab-state-dot"></span>
+          <span id="abModalStateText">Döngü Kapalı</span>
+        </span>
+        <span id="abModalStateAction" style="font-size:11px;opacity:0.85;">A ve B seçin</span>
+      </button>
 
       <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;">
         <span>Şu an: <strong id="abLiveTime" style="color:var(--text);">0:00.0</strong></span>
@@ -3604,7 +3679,7 @@
         const tog = $('abToggleBtn');
         tog.classList.toggle('hidden', a === null || b === null);
         tog.textContent = enabled ? '❚❚' : '▶';
-        $('clearABBtn').classList.toggle('hidden', a === null && b === null && !enabled);
+        $('clearABBtn').classList.toggle('hidden', !enabled);
         $('exportABBtn').classList.toggle('hidden', a === null || b === null || b <= a);
 
         const statusEl = $('abStatusText');
@@ -3655,6 +3730,29 @@
           seekTrack.classList.remove('visible');
           pinA.classList.remove('visible');
           pinB.classList.remove('visible');
+        }
+        const mBtn = $('abModalStateBtn');
+        const mTxt = $('abModalStateText');
+        const mAct = $('abModalStateAction');
+        if (mBtn && mTxt && mAct) {
+          mBtn.classList.remove('is-on', 'is-paused');
+          const hasRange = a !== null && b !== null && b > a;
+          const cntStr = limit > 0 ? ` (${count}/${limit}x)` : (count > 0 ? ` (${count}x)` : '');
+          if (enabled && hasRange) {
+            mBtn.classList.add('is-on');
+            mTxt.textContent = `Döngü Aktif • ${fmtTimePrecise(a)}–${fmtTimePrecise(b)}${cntStr}`;
+            mAct.textContent = 'Duraklat';
+          } else if (hasRange) {
+            mBtn.classList.add('is-paused');
+            mTxt.textContent = `Döngü Duraklatıldı • ${fmtTimePrecise(a)}–${fmtTimePrecise(b)}`;
+            mAct.textContent = 'Başlat';
+          } else if (a !== null) {
+            mTxt.textContent = `A Seçildi (${fmtTimePrecise(a)})`;
+            mAct.textContent = 'B bekleniyor';
+          } else {
+            mTxt.textContent = 'Döngü Kapalı';
+            mAct.textContent = 'A ve B seçin';
+          }
         }
         renderSavedLoops();
       }
@@ -4569,6 +4667,19 @@
           if (e.target === $('abModalBackdrop')) closeABModal();
         });
 
+        $('abModalStateBtn').addEventListener('click', () => {
+          const { a, b } = state.abLoop;
+          if (a === null || b === null || b <= a) {
+            toast('Önce geçerli A ve B noktalarını belirleyin');
+            return;
+          }
+          state.abLoop.enabled = !state.abLoop.enabled;
+          if (state.abLoop.enabled && (audio.currentTime < a || audio.currentTime > b)) {
+            audio.currentTime = a;
+          }
+          renderABUI();
+          toast(state.abLoop.enabled ? 'A-B döngüsü aktif' : 'A-B döngüsü duraklatıldı');
+        });
         $('abToggleBtn').addEventListener('click', (e) => {
           e.stopPropagation();
           if (state.abLoop.a === null || state.abLoop.b === null) {
@@ -4940,7 +5051,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v3.7)`,
+            `Müzik Çalar Teşhis Raporu (v3.9)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
