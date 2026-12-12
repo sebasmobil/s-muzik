@@ -1474,7 +1474,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.3</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.4</span></div>
         </div>
       </div>
 
@@ -2654,14 +2654,16 @@
         try { navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing'; } catch {}
       }
 
+      let lastMediaPosAt = 0;
       function updateMediaPositionState(overridePos = null) {
         if (!('mediaSession' in navigator) || !navigator.mediaSession.setPositionState) return;
         if (!isFinite(audio.duration) || audio.duration <= 0) return;
         const pos = overridePos !== null ? overridePos : (audio.currentTime || 0);
+        lastMediaPosAt = Date.now();
         try {
           navigator.mediaSession.setPositionState({
             duration: audio.duration,
-            playbackRate: audio.playbackRate || 1,
+            playbackRate: audio.paused ? 0 : (audio.playbackRate || 1),
             position: Math.max(0, Math.min(pos, audio.duration))
           });
         } catch {}
@@ -2728,7 +2730,7 @@
         pendingAutoPlay = true;
         if (state.liveAudioAnalysis && !audioCtx) ensureWebAudio();
         if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) audioCtx.resume().catch(() => {});
-        if (keepAlive.paused) keepAlive.play().catch(() => {});
+        if (!keepAlive.paused) keepAlive.pause();
         audio.play().then(() => {
           pendingAutoPlay = false;
           if (pendingRestoreTime !== null && isFinite(audio.duration) && audio.duration > 2) {
@@ -2753,6 +2755,7 @@
         keepAlive.pause();
         updatePlayIcons();
         updateMediaPlaybackState();
+        updateMediaPositionState();
         savePlaybackSnapshot(true);
       }
 
@@ -2950,7 +2953,7 @@
 
         const abActive = state.abLoop.enabled && state.abLoop.a !== null && state.abLoop.b !== null;
         savePlaybackSnapshot(false);
-        if (Math.floor(audio.currentTime) % 5 === 0) updateMediaPositionState();
+        if (Date.now() - lastMediaPosAt >= 1000) updateMediaPositionState();
         if (state.crossfadeSec > 0 && !audio.paused && audio.currentTime > 1 && !abActive && state.sleepTimer.mode !== 'end' && audio.duration > state.crossfadeSec + 2) {
           const remaining = audio.duration - audio.currentTime;
           if (remaining > 0 && remaining <= state.crossfadeSec) {
@@ -4787,7 +4790,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v3.3)`,
+            `Müzik Çalar Teşhis Raporu (v3.4)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
