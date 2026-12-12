@@ -1211,7 +1211,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.0</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v2.2</span></div>
         </div>
       </div>
 
@@ -1645,12 +1645,17 @@
         }
       };
 
+      let toastTimer = null;
       function toast(msg) {
+        const stack = $('toastStack');
+        if (!stack) return;
+        stack.innerHTML = '';
+        if (toastTimer) clearTimeout(toastTimer);
         const el = document.createElement('div');
         el.className = 'toast';
         el.textContent = msg;
-        $('toastStack').appendChild(el);
-        setTimeout(() => { el.remove(); }, 2500);
+        stack.appendChild(el);
+        toastTimer = setTimeout(() => { el.remove(); toastTimer = null; }, 2500);
       }
 
       function fmtTime(sec) {
@@ -1916,7 +1921,7 @@
         crossfadeSec: safeLS.get('ritim_crossfade', 4),
         theme: safeLS.get('ritim_theme', 'system'),
         accentColor: safeLS.get('ritim_accent', '#0ea5e9'),
-        visMode: safeLS.get('ritim_vis', 0),
+        visMode: Number(safeLS.get('ritim_vis', 0)) % 10,
         visEnabled: safeLS.get('ritim_vis_enabled', true),
         eqEnabled: false,
         liveAudioAnalysis: safeLS.get('ritim_live_fft_v2', false),
@@ -2341,6 +2346,7 @@
         }
         audio.playbackRate = state.speed;
         savePlaybackSnapshot(true);
+        analyzeTrackEnvelope(track);
         const nextIdx = (idx + 1) % state.queue.length;
         if (state.queue[nextIdx]) prewarmTrackUrl(state.queue[nextIdx]);
 
@@ -3030,14 +3036,16 @@
       }
 
       const VIS_NAMES = [
-        'Klasik Çubuklar', 'Ayna Çubuklar', 'Neon Tepecikler', 'Akıcı Dalga',
-        'Çift Dalga', 'Dolgulu Dağlar', 'Nokta Matrisi', 'Nabız Çizgisi',
-        'DNA Sarmalı', 'Parçacık Yağmuru', 'Yıldız Patlaması', 'Gökkuşağı Spektrum',
-        'Alev Dili', 'Okyanus Dalgası', 'Lazer Işınları', 'Küp Bloklar',
-        'Ses Halkaları', 'Piyano Tuşları', 'Şimşek Çizgisi', 'Sarkaç Küreler',
-        'Radar Taraması', 'Kaset Makarası', 'Analog İğneler', 'Zikzak Şerit',
-        'Baloncuklar', 'Yatay Akış', 'Piramitler', 'Kare Mozaik',
-        'Işık Küreleri', 'Sismograf', 'Siber Izgara', 'Otomatik Karışık'
+        'Akıcı Spektrum',
+        'Ayna Dalga',
+        'Tepecikli Spektrum',
+        'İpek Dalga',
+        'Dağ Silüeti',
+        'Işık Noktaları',
+        'Gökkuşağı Akışı',
+        'Ses Halkaları',
+        'Yıldız Patlaması',
+        'Nabız Çizgisi'
       ];
 
       function applyVisVisibility() {
@@ -3056,22 +3064,96 @@
         if (showToast) toast(`${state.visMode + 1}/${VIS_NAMES.length} • ${VIS_NAMES[state.visMode]}`);
       }
 
-      let visPhase = 0;
-      const peakCaps = new Array(40).fill(0);
-      const particles = Array.from({ length: 34 }, (_, i) => ({ x: (i * 19) % 600, y: (i * 13) % 84, s: 1 + (i % 3) }));
+      async function analyzeTrackEnvelope(track) {
+        if (!track || track._envelope || track._analyzing) return;
+        track._analyzing = true;
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          let arrBuf = null;
+          if (track.dataUrl) {
+            const resp = await fetch(track.dataUrl);
+            arrBuf = await resp.arrayBuffer();
+          } else {
+            const blob = getSafeBlob(track);
+            if (!blob || !blob.size) return;
+            arrBuf = await blob.arrayBuffer();
+          }
+          const decCtx = new AC();
+          const audioBuf = await decCtx.decodeAudioData(arrBuf);
+          try { decCtx.close(); } catch {}
+          const ch = audioBuf.getChannelData(0);
+          const dur = audioBuf.duration || 1;
+          const bins = Math.min(960, Math.max(200, Math.round(dur * 4)));
+          const step = Math.max(1, Math.floor(ch.length / bins));
+          const raw = new Float32Array(bins);
+          let maxVal = 0.001;
+          for (let b = 0; b < bins; b++) {
+            const start = b * step;
+            const end = Math.min(ch.length, start + step);
+            let sum = 0;
+            const stride = Math.max(1, Math.floor((end - start) / 64));
+            let cnt = 0;
+            for (let k = start; k < end; k += stride) {
+              const s = ch[k];
+              sum += s * s;
+              cnt++;
+            }
+            const rms = Math.sqrt(sum / Math.max(1, cnt));
+            raw[b] = rms;
+            if (rms > maxVal) maxVal = rms;
+          }
+          const sorted = Array.from(raw).sort((a, b) => a - b);
+          const normRef = Math.max(0.01, sorted[Math.floor(sorted.length * 0.94)] || maxVal);
+          const data = new Float32Array(bins);
+          const punch = new Float32Array(bins);
+          for (let b = 0; b < bins; b++) {
+            const v = Math.min(1, raw[b] / normRef);
+            data[b] = Math.pow(v, 0.85);
+            const prev = b > 0 ? data[b - 1] : data[b];
+            punch[b] = Math.min(1, Math.max(0, (data[b] - prev) * 2.8));
+          }
+          track._envelope = { data, punch, duration: dur };
+        } catch {
+        } finally {
+          track._analyzing = false;
+        }
+      }
 
+      let visPhase = 0;
+      let smoothSongEnergy = 0.08;
+      let smoothSongPunch = 0.04;
+      const peakCaps = new Array(40).fill(0);
       const barLevels = new Array(48).fill(0.08);
-      const barSpeeds = Array.from({ length: 48 }, (_, i) => 1.7 + ((i * 37) % 19) * 0.23);
-      const barOffsets = Array.from({ length: 48 }, (_, i) => ((i * 53) % 31) * 0.41);
 
       function getBeatProfile(isPlaying) {
-        if (!isPlaying) return { kick: 0.06, snare: 0.06, hat: 0.06 };
+        if (!isPlaying) return { kick: 0.06, snare: 0.06, hat: 0.06, real: false };
+        const cur = state.queue[state.currentIndex];
+        if (cur && cur._envelope && isFinite(audio.currentTime)) {
+          const env = cur._envelope;
+          const pos = Math.max(0, Math.min(env.data.length - 1, (audio.currentTime / env.duration) * (env.data.length - 1)));
+          const i0 = Math.floor(pos);
+          const i1 = Math.min(env.data.length - 1, i0 + 1);
+          const frac = pos - i0;
+          const rawLevel = env.data[i0] * (1 - frac) + env.data[i1] * frac;
+          const rawPunch = env.punch[i0] * (1 - frac) + env.punch[i1] * frac;
+          smoothSongEnergy = rawLevel > smoothSongEnergy
+            ? smoothSongEnergy * 0.25 + rawLevel * 0.75
+            : smoothSongEnergy * 0.82 + rawLevel * 0.18;
+          smoothSongPunch = rawPunch > smoothSongPunch
+            ? smoothSongPunch * 0.20 + rawPunch * 0.80
+            : smoothSongPunch * 0.75 + rawPunch * 0.25;
+          const kick = Math.min(1, Math.max(0.06, smoothSongEnergy * 0.78 + smoothSongPunch * 0.52));
+          const snare = Math.min(1, Math.max(0.06, smoothSongEnergy * 0.85 + smoothSongPunch * 0.28));
+          const hat = Math.min(1, Math.max(0.06, smoothSongEnergy * 0.65 + smoothSongPunch * 0.35));
+          return { kick, snare, hat, real: true };
+        }
         const t = (audio && isFinite(audio.currentTime) && !audio.paused) ? audio.currentTime : (visPhase * 0.4);
         const beatPos = (t * 2.05) % 2;
         const kick = Math.exp(-Math.pow((beatPos % 1) * 5.5, 2));
         const snare = Math.exp(-Math.pow(((beatPos + 0.5) % 1) * 6.5, 2));
         const hat = 0.25 + 0.75 * Math.pow(Math.abs(Math.sin(t * 12.8)), 3);
-        return { kick, snare, hat };
+        return { kick, snare, hat, real: false };
       }
 
       function getEnergy(i, total, freqData, isPlaying) {
@@ -3088,12 +3170,12 @@
         }
         const { kick, snare, hat } = getBeatProfile(true);
         const norm = i / Math.max(1, total - 1);
-        const pulse = kick * 0.55 + snare * 0.30 + hat * 0.15;
-        const wave = 0.5 + 0.5 * Math.sin(norm * Math.PI * 3.2 - visPhase * 2.8);
-        const ripple = 0.5 + 0.5 * Math.cos(norm * Math.PI * 6.5 + visPhase * 1.9);
+        const pulse = kick * 0.58 + snare * 0.28 + hat * 0.14;
+        const wave = 0.5 + 0.5 * Math.sin(norm * Math.PI * 3.0 - visPhase * 2.6);
+        const ripple = 0.5 + 0.5 * Math.cos(norm * Math.PI * 6.0 + visPhase * 1.8);
         const arch = Math.sin(norm * Math.PI) * 0.22;
-        const target = Math.min(1, 0.08 + pulse * (0.50 + 0.35 * wave) + ripple * 0.16 + arch * pulse);
-        barLevels[idx] = target > barLevels[idx] ? (barLevels[idx] * 0.28 + target * 0.72) : (barLevels[idx] * 0.78 + target * 0.22);
+        const target = Math.min(1, 0.06 + pulse * (0.52 + 0.34 * wave) + ripple * (0.06 + pulse * 0.14) + arch * pulse);
+        barLevels[idx] = target > barLevels[idx] ? (barLevels[idx] * 0.25 + target * 0.75) : (barLevels[idx] * 0.78 + target * 0.22);
         return barLevels[idx];
       }
 
@@ -3112,9 +3194,9 @@
           return (sum / Math.max(1, b - a + 1)) / 255;
         };
         return {
-          bass: Math.max(0.06, avg(1, 5)),      // 20-250 Hz (Davul & Bas)
-          vocal: Math.max(0.06, avg(6, 26)),    // 250 Hz - 4 kHz (İnsan Sesi & Enstrüman)
-          treble: Math.max(0.06, avg(27, 60))   // 4-16 kHz (Zil & Tiz)
+          bass: Math.max(0.06, avg(1, 5)),
+          vocal: Math.max(0.06, avg(6, 26)),
+          treble: Math.max(0.06, avg(27, 60))
         };
       }
 
@@ -3125,252 +3207,167 @@
         const grad = ctx.createLinearGradient(0, 0, w, h);
         grad.addColorStop(0, c2);
         grad.addColorStop(1, c1);
+        const vGrad = ctx.createLinearGradient(0, h, 0, 0);
+        vGrad.addColorStop(0, c2);
+        vGrad.addColorStop(1, c1);
 
-        let mode = modeIdx;
-        if (mode === 31) mode = Math.floor(visPhase / 10) % 31;
-
-        const N = 36;
-        const bw = (w / N) - 4;
+        const mode = ((modeIdx % VIS_NAMES.length) + VIS_NAMES.length) % VIS_NAMES.length;
+        const N = 32;
+        const gap = 4;
+        const bw = (w / N) - gap;
         const bands = getBandLevels(freqData, isPlaying);
-        const avgE = (bands.bass * 0.4 + bands.vocal * 0.4 + bands.treble * 0.2);
+        const avgE = (bands.bass * 0.45 + bands.vocal * 0.35 + bands.treble * 0.20);
 
         if (mode === 0) {
+          // 1. Akıcı Spektrum
           for (let i = 0; i < N; i++) {
-            const bh = Math.max(5, getEnergy(i, N, freqData, isPlaying) * (h - 12));
-            ctx.fillStyle = grad;
-            ctx.beginPath(); ctx.roundRect(i * (bw + 4) + 2, h - bh - 5, bw, bh, 4); ctx.fill();
+            const e = getEnergy(i, N, freqData, isPlaying);
+            const bh = Math.max(5, e * (h - 10));
+            ctx.fillStyle = vGrad;
+            ctx.beginPath();
+            ctx.roundRect(i * (bw + gap) + 2, h - bh - 4, bw, bh, 4);
+            ctx.fill();
           }
         } else if (mode === 1) {
+          // 2. Ayna Dalga
           for (let i = 0; i < N; i++) {
-            const bh = Math.max(6, getEnergy(i, N, freqData, isPlaying) * (h - 12));
+            const e = getEnergy(i, N, freqData, isPlaying);
+            const bh = Math.max(6, e * (h - 10));
             ctx.fillStyle = grad;
-            ctx.beginPath(); ctx.roundRect(i * (bw + 4) + 2, (h - bh) / 2, bw, bh, 4); ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(i * (bw + gap) + 2, (h - bh) / 2, bw, bh, 4);
+            ctx.fill();
           }
         } else if (mode === 2) {
+          // 3. Tepecikli Spektrum
           for (let i = 0; i < N; i++) {
             const v = getEnergy(i, N, freqData, isPlaying) * (h - 16);
-            peakCaps[i] = Math.max(v, peakCaps[i] - 0.9);
-            ctx.fillStyle = grad;
-            ctx.fillRect(i * (bw + 4) + 2, h - v - 4, bw, v);
-            ctx.fillStyle = '#fff';
-            ctx.fillRect(i * (bw + 4) + 2, h - peakCaps[i] - 8, bw, 3);
+            peakCaps[i] = Math.max(v, peakCaps[i] - 0.85);
+            ctx.fillStyle = vGrad;
+            ctx.beginPath();
+            ctx.roundRect(i * (bw + gap) + 2, h - v - 4, bw, v, 3);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.beginPath();
+            ctx.roundRect(i * (bw + gap) + 2, h - peakCaps[i] - 8, bw, 3, 2);
+            ctx.fill();
           }
-        } else if (mode === 3 || mode === 4) {
-          const waves = mode === 4 ? 2 : 1;
-          for (let k = 0; k < waves; k++) {
+        } else if (mode === 3) {
+          // 4. İpek Dalga
+          for (let k = 0; k < 2; k++) {
             ctx.beginPath();
             ctx.strokeStyle = k === 0 ? c2 : c1;
-            ctx.lineWidth = 3;
-            for (let x = 0; x <= w; x += 6) {
-              const e = mode === 4 ? (k === 0 ? bands.vocal : bands.bass) : getEnergy(Math.floor((x / w) * 24), 24, freqData, isPlaying);
-              const y = h / 2 + Math.sin(x * 0.03 + visPhase * (1.4 + k * 0.5) + k * 2) * (e * (h * 0.4));
+            ctx.lineWidth = k === 0 ? 3.2 : 2.2;
+            ctx.globalAlpha = k === 0 ? 0.95 : 0.65;
+            for (let x = 0; x <= w; x += 5) {
+              const env = Math.sin((x / w) * Math.PI);
+              const y = h / 2 + Math.sin(x * 0.028 - visPhase * (1.7 + k * 0.45) + k * 1.4) * (avgE * h * 0.42 * env + 3);
               if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
             }
             ctx.stroke();
           }
-        } else if (mode === 5) {
-          ctx.beginPath(); ctx.moveTo(0, h);
+          ctx.globalAlpha = 1;
+        } else if (mode === 4) {
+          // 5. Dağ Silüeti
+          const pts = [];
           for (let i = 0; i <= N; i++) {
             const x = (i / N) * w;
-            const y = h - getEnergy(i % N, N, freqData, isPlaying) * (h - 12) - 4;
-            ctx.lineTo(x, y);
+            const y = h - getEnergy(i % N, N, freqData, isPlaying) * (h - 14) - 4;
+            pts.push({ x, y });
           }
-          ctx.lineTo(w, h); ctx.closePath();
-          ctx.fillStyle = grad; ctx.globalAlpha = 0.75; ctx.fill(); ctx.globalAlpha = 1;
-        } else if (mode === 6) {
+          ctx.beginPath();
+          ctx.moveTo(0, h);
+          ctx.lineTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            const mx = (pts[i - 1].x + pts[i].x) / 2;
+            const my = (pts[i - 1].y + pts[i].y) / 2;
+            ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, mx, my);
+          }
+          ctx.lineTo(w, pts[pts.length - 1].y);
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fillStyle = vGrad;
+          ctx.globalAlpha = 0.55;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) {
+            const mx = (pts[i - 1].x + pts[i].x) / 2;
+            const my = (pts[i - 1].y + pts[i].y) / 2;
+            ctx.quadraticCurveTo(pts[i - 1].x, pts[i - 1].y, mx, my);
+          }
+          ctx.strokeStyle = c2;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        } else if (mode === 5) {
+          // 6. Işık Noktaları
+          const rowsMax = 7;
           for (let i = 0; i < N; i++) {
-            const rows = Math.max(1, Math.round(getEnergy(i, N, freqData, isPlaying) * 7));
-            ctx.fillStyle = grad;
+            const rows = Math.max(1, Math.round(getEnergy(i, N, freqData, isPlaying) * rowsMax));
             for (let r = 0; r < rows; r++) {
-              ctx.beginPath(); ctx.arc(i * (bw + 4) + bw / 2 + 2, h - 8 - r * 10, 3.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = r === rows - 1 ? '#ffffff' : (r > rowsMax - 3 ? c1 : c2);
+              ctx.globalAlpha = r === rows - 1 ? 0.9 : 0.85;
+              ctx.beginPath();
+              ctx.arc(i * (bw + gap) + bw / 2 + 2, h - 8 - r * 10, 3.6, 0, Math.PI * 2);
+              ctx.fill();
             }
           }
-        } else if (mode === 7) {
-          ctx.beginPath(); ctx.strokeStyle = c2; ctx.lineWidth = 2.5;
-          for (let x = 0; x <= w; x += 4) {
-            const pulse = Math.exp(-Math.pow(((x - ((visPhase * 60) % w)) / 18), 2)) * bands.bass * 42;
-            const y = h / 2 + (Math.sin(x * 0.25 + visPhase) * 4) - pulse;
-            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        } else if (mode === 8) {
-          for (let i = 0; i < 28; i++) {
-            const x = (i + 0.5) * (w / 28);
-            const amp = (0.2 + bands.vocal * 0.8) * (h * 0.36);
-            const y1 = h / 2 + Math.sin(visPhase + i * 0.4) * amp;
-            const y2 = h / 2 - Math.sin(visPhase + i * 0.4) * amp;
-            ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.5;
-            ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
-            ctx.fillStyle = c2; ctx.beginPath(); ctx.arc(x, y1, 4, 0, Math.PI * 2); ctx.fill();
-            ctx.fillStyle = c1; ctx.beginPath(); ctx.arc(x, y2, 4, 0, Math.PI * 2); ctx.fill();
-          }
-        } else if (mode === 9) {
-          particles.forEach((p, idx) => {
-            p.y -= (isPlaying ? 1.5 + avgE * 4 : 0.4);
-            if (p.y < 0) { p.y = h; p.x = (p.x + 73) % w; }
-            ctx.fillStyle = idx % 2 === 0 ? c2 : c1;
-            ctx.beginPath(); ctx.arc(p.x, p.y, p.s + avgE * 2, 0, Math.PI * 2); ctx.fill();
-          });
-        } else if (mode === 10) {
-          const cx = w / 2, cy = h / 2;
-          for (let i = 0; i < 28; i++) {
-            const ang = (i / 28) * Math.PI * 2 + visPhase * 0.2;
-            const len = 10 + getEnergy(i, 28, freqData, isPlaying) * 34;
-            ctx.strokeStyle = i % 2 ? c1 : c2; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.moveTo(cx + Math.cos(ang) * 8, cy + Math.sin(ang) * 4);
-            ctx.lineTo(cx + Math.cos(ang) * len * 3, cy + Math.sin(ang) * len); ctx.stroke();
-          }
-        } else if (mode === 11) {
-          for (let i = 0; i < N; i++) {
-            const bh = Math.max(5, getEnergy(i, N, freqData, isPlaying) * (h - 12));
-            ctx.fillStyle = `hsl(${(i * 10 + visPhase * 25) % 360}, 85%, 56%)`;
-            ctx.beginPath(); ctx.roundRect(i * (bw + 4) + 2, h - bh - 5, bw, bh, 4); ctx.fill();
-          }
-        } else if (mode === 12) {
+          ctx.globalAlpha = 1;
+        } else if (mode === 6) {
+          // 7. Gökkuşağı Akışı
           for (let i = 0; i < N; i++) {
             const bh = Math.max(6, getEnergy(i, N, freqData, isPlaying) * (h - 10));
-            const fg = ctx.createLinearGradient(0, h - bh, 0, h);
-            fg.addColorStop(0, '#fde047'); fg.addColorStop(0.5, '#f97316'); fg.addColorStop(1, '#dc2626');
-            ctx.fillStyle = fg;
-            ctx.beginPath(); ctx.roundRect(i * (bw + 4) + 2, h - bh - 4, bw, bh, 5); ctx.fill();
-          }
-        } else if (mode === 13) {
-          for (let k = 0; k < 3; k++) {
-            ctx.beginPath(); ctx.moveTo(0, h);
-            for (let x = 0; x <= w; x += 10) {
-              const y = h - 18 - k * 14 - Math.sin(x * 0.02 + visPhase * (1 + k * 0.3) + k) * (8 + avgE * 22);
-              ctx.lineTo(x, y);
-            }
-            ctx.lineTo(w, h); ctx.closePath();
-            ctx.fillStyle = k === 0 ? c2 : c1; ctx.globalAlpha = 0.25 + k * 0.15; ctx.fill(); ctx.globalAlpha = 1;
-          }
-        } else if (mode === 14) {
-          for (let i = 0; i < 8; i++) {
-            ctx.strokeStyle = i % 2 ? c1 : c2; ctx.lineWidth = 2; ctx.globalAlpha = 0.7;
+            ctx.fillStyle = `hsl(${(i * 11 + visPhase * 22) % 360}, 85%, 58%)`;
             ctx.beginPath();
-            const x1 = ((visPhase * 45 + i * 75) % w);
-            ctx.moveTo(x1, 0); ctx.lineTo(w - x1, h); ctx.stroke();
+            ctx.roundRect(i * (bw + gap) + 2, h - bh - 4, bw, bh, 4);
+            ctx.fill();
           }
-          ctx.globalAlpha = 1;
-        } else if (mode === 15) {
-          for (let i = 0; i < 20; i++) {
-            const e = getEnergy(i, 20, freqData, isPlaying);
-            const y = h - 14 - e * (h - 26);
-            ctx.fillStyle = grad;
-            ctx.fillRect(i * (w / 20) + 4, y, (w / 20) - 8, 10);
-          }
-        } else if (mode === 16) {
+        } else if (mode === 7) {
+          // 8. Ses Halkaları
+          const cx = w / 2, cy = h / 2;
           for (let r = 0; r < 5; r++) {
-            const rad = ((visPhase * 20 + r * 45) % 240);
-            ctx.strokeStyle = r % 2 ? c1 : c2; ctx.lineWidth = 2;
-            ctx.globalAlpha = Math.max(0.1, 1 - rad / 240);
-            ctx.beginPath(); ctx.ellipse(w / 2, h / 2, rad * 1.2, rad * 0.22, 0, 0, Math.PI * 2); ctx.stroke();
+            const phase = ((visPhase * 0.35 + r * 0.2) % 1);
+            const rad = 14 + phase * (Math.min(w * 0.44, 210)) * (0.6 + avgE * 0.65);
+            ctx.strokeStyle = r % 2 === 0 ? c2 : c1;
+            ctx.lineWidth = 2.4;
+            ctx.globalAlpha = Math.max(0.08, (1 - phase) * (0.45 + avgE * 0.55));
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, rad, Math.max(6, rad * 0.22), 0, 0, Math.PI * 2);
+            ctx.stroke();
           }
           ctx.globalAlpha = 1;
-        } else if (mode === 17) {
-          const kw = w / 24;
-          for (let i = 0; i < 24; i++) {
-            const act = getEnergy(i, 24, freqData, isPlaying) > 0.45;
-            ctx.fillStyle = act ? c2 : 'rgba(255,255,255,0.14)';
-            ctx.fillRect(i * kw + 1, 8, kw - 2, h - 16);
+        } else if (mode === 8) {
+          // 9. Yıldız Patlaması
+          const cx = w / 2, cy = h / 2;
+          const rays = 32;
+          for (let i = 0; i < rays; i++) {
+            const ang = (i / rays) * Math.PI * 2 + visPhase * 0.18;
+            const e = getEnergy(i, rays, freqData, isPlaying);
+            const inner = 8 + avgE * 6;
+            const outer = inner + 10 + e * 26;
+            ctx.strokeStyle = i % 2 === 0 ? c2 : c1;
+            ctx.lineWidth = 2.6;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * inner * 2.4, cy + Math.sin(ang) * inner);
+            ctx.lineTo(cx + Math.cos(ang) * outer * 2.6, cy + Math.sin(ang) * outer);
+            ctx.stroke();
           }
-        } else if (mode === 18) {
-          ctx.beginPath(); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
-          for (let x = 0; x <= w; x += 14) {
-            const y = h / 2 + (Math.sin(x * 0.3 + visPhase * 3) > 0 ? 1 : -1) * (6 + avgE * 28);
-            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        } else if (mode === 19) {
-          for (let i = 0; i < 18; i++) {
-            const x = (i + 0.5) * (w / 18);
-            const y = h / 2 + Math.sin(visPhase * 1.3 + i * 0.45) * (10 + avgE * 26);
-            ctx.fillStyle = i % 2 ? c1 : c2;
-            ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
-          }
-        } else if (mode === 20) {
-          const sx = (visPhase * 70) % w;
-          ctx.fillStyle = grad; ctx.globalAlpha = 0.22; ctx.fillRect(sx - 30, 0, 30, h); ctx.globalAlpha = 1;
-          ctx.fillStyle = c2; ctx.fillRect(sx, 0, 3, h);
-          for (let i = 0; i < 12; i++) {
-            const bx = (i * 53 + 20) % w, by = 14 + ((i * 29) % (h - 28));
-            ctx.fillStyle = c1; ctx.beginPath(); ctx.arc(bx, by, 2 + avgE * 4, 0, Math.PI * 2); ctx.fill();
-          }
-        } else if (mode === 21) {
-          const drawReel = (cx) => {
-            ctx.strokeStyle = c2; ctx.lineWidth = 2.5;
-            ctx.beginPath(); ctx.arc(cx, h / 2, 24, 0, Math.PI * 2); ctx.stroke();
-            for (let k = 0; k < 3; k++) {
-              const a = visPhase * (isPlaying ? 1.5 : 0.2) + k * (Math.PI * 2 / 3);
-              ctx.beginPath(); ctx.moveTo(cx, h / 2); ctx.lineTo(cx + Math.cos(a) * 20, h / 2 + Math.sin(a) * 20); ctx.stroke();
-            }
-          };
-          drawReel(w * 0.35); drawReel(w * 0.65);
-          ctx.strokeStyle = c1; ctx.beginPath(); ctx.moveTo(w * 0.35, h / 2 + 24); ctx.lineTo(w * 0.65, h / 2 + 24); ctx.stroke();
-        } else if (mode === 22) {
-          [0.3, 0.7].forEach((pos, idx) => {
-            const cx = w * pos, cy = h - 8, ang = -Math.PI * 0.8 + getEnergy(idx * 6, 12, freqData, isPlaying) * Math.PI * 0.6;
-            ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(cx, cy, 46, -Math.PI * 0.85, -Math.PI * 0.15); ctx.stroke();
-            ctx.strokeStyle = idx ? c1 : c2; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * 44, cy + Math.sin(ang) * 44); ctx.stroke();
-          });
-        } else if (mode === 23) {
-          ctx.beginPath(); ctx.strokeStyle = grad; ctx.lineWidth = 3;
-          for (let i = 0; i <= 24; i++) {
-            const x = (i / 24) * w, y = h / 2 + (i % 2 === 0 ? -1 : 1) * getEnergy(i, 24, freqData, isPlaying) * (h * 0.4);
-            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
-        } else if (mode === 24) {
-          for (let i = 0; i < 16; i++) {
-            const bx = (i * 41 + Math.sin(visPhase + i) * 14) % w;
-            const by = h - ((visPhase * 18 + i * 19) % h);
-            ctx.strokeStyle = i % 2 ? c1 : c2; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.arc(bx, by, 5 + avgE * 7, 0, Math.PI * 2); ctx.stroke();
-          }
-        } else if (mode === 25) {
-          for (let r = 0; r < 6; r++) {
-            const y = 10 + r * 12, lw = 40 + getEnergy(r, 6, freqData, isPlaying) * (w - 60);
-            const x = ((visPhase * 60 + r * 90) % (w + 80)) - 80;
-            ctx.fillStyle = r % 2 ? c1 : c2; ctx.beginPath(); ctx.roundRect(x, y, lw * 0.35, 6, 3); ctx.fill();
-          }
-        } else if (mode === 26) {
-          for (let i = 0; i < 14; i++) {
-            const pw = w / 14, ph = getEnergy(i, 14, freqData, isPlaying) * (h - 10);
-            ctx.fillStyle = grad;
-            ctx.beginPath(); ctx.moveTo(i * pw + 2, h - 4); ctx.lineTo(i * pw + pw / 2, h - 4 - ph); ctx.lineTo((i + 1) * pw - 2, h - 4); ctx.closePath(); ctx.fill();
-          }
-        } else if (mode === 27) {
-          for (let c = 0; c < 20; c++) {
-            for (let r = 0; r < 4; r++) {
-              const e = getEnergy((c + r) % 20, 20, freqData, isPlaying);
-              ctx.fillStyle = c % 2 ? c2 : c1; ctx.globalAlpha = Math.min(1, e + 0.1);
-              ctx.fillRect(c * (w / 20) + 2, r * (h / 4) + 2, (w / 20) - 4, (h / 4) - 4);
-            }
-          }
-          ctx.globalAlpha = 1;
-        } else if (mode === 28) {
-          for (let i = 0; i < 10; i++) {
-            const x = (i + 0.5) * (w / 10), y = h / 2 + Math.cos(visPhase + i) * 16;
-            ctx.fillStyle = i % 2 ? c1 : c2; ctx.globalAlpha = 0.45;
-            ctx.beginPath(); ctx.arc(x, y, 10 + getEnergy(i, 10, freqData, isPlaying) * 18, 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.globalAlpha = 1;
-        } else if (mode === 29) {
-          ctx.beginPath(); ctx.strokeStyle = c1; ctx.lineWidth = 2;
-          for (let x = 0; x <= w; x += 3) {
-            const y = h / 2 + Math.sin(x * 0.7 + visPhase * 4) * getEnergy(Math.floor((x / w) * 20), 20, freqData, isPlaying) * (h * 0.42);
-            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-          }
-          ctx.stroke();
         } else {
-          ctx.strokeStyle = c2; ctx.lineWidth = 1.5; ctx.globalAlpha = 0.55;
-          for (let y = 12; y <= h; y += 14) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
-          for (let i = -8; i <= 8; i++) {
-            ctx.beginPath(); ctx.moveTo(w / 2 + i * 18, 0); ctx.lineTo(w / 2 + i * (45 + avgE * 25), h); ctx.stroke();
+          // 10. Nabız Çizgisi
+          ctx.beginPath();
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.8;
+          ctx.lineJoin = 'round';
+          for (let x = 0; x <= w; x += 4) {
+            const nx = x / w;
+            const env = Math.sin(nx * Math.PI);
+            const e = getEnergy(Math.floor(nx * 24), 24, freqData, isPlaying);
+            const y = h / 2 + Math.sin(x * 0.09 - visPhase * 3.2) * (e * h * 0.38 * env + 2);
+            if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
           }
-          ctx.globalAlpha = 1;
+          ctx.stroke();
         }
       }
 
@@ -3968,7 +3965,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v2.0)`,
+            `Müzik Çalar Teşhis Raporu (v2.2)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
