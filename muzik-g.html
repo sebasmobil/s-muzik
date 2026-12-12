@@ -1555,6 +1555,12 @@
 
     .modal-backdrop.light-scrim {
       background: rgba(0, 0, 0, 0.14);
+      transition: opacity 0.16s ease;
+    }
+
+    .modal-backdrop.picker-hidden {
+      opacity: 0;
+      pointer-events: none;
     }
 
     .infinite-color-input {
@@ -1665,7 +1671,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.14</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.15</span></div>
         </div>
       </div>
 
@@ -3706,7 +3712,7 @@
         cancelBtn.textContent = cancelText;
         confirmBtn.classList.toggle('hidden', !!hideConfirm);
         const cleanup = () => {
-          $('modalBackdrop').classList.remove('open', 'light-scrim');
+          $('modalBackdrop').classList.remove('open', 'light-scrim', 'picker-hidden');
           confirmBtn.classList.remove('hidden');
           confirmBtn.onclick = null;
           cancelBtn.onclick = null;
@@ -5050,6 +5056,16 @@
               applyTheme();
             });
           });
+          const hideForPicker = () => $('modalBackdrop').classList.add('picker-hidden');
+          const showAfterPicker = () => $('modalBackdrop').classList.remove('picker-hidden');
+          colorInp.addEventListener('click', hideForPicker);
+          colorInp.addEventListener('focus', hideForPicker);
+          colorInp.addEventListener('change', (e) => {
+            state.accentColor = e.target.value;
+            applyTheme();
+            showAfterPicker();
+          });
+          colorInp.addEventListener('blur', showAfterPicker);
           colorInp.addEventListener('input', (e) => {
             state.accentColor = e.target.value;
             applyTheme();
@@ -5141,7 +5157,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v3.14)`,
+            `Müzik Çalar Teşhis Raporu (v3.15)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
