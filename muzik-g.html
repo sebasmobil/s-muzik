@@ -1553,6 +1553,38 @@
 
     .modal-backdrop.open { display: grid; }
 
+    .modal-backdrop.light-scrim {
+      background: rgba(0, 0, 0, 0.14);
+    }
+
+    .infinite-color-input {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border: 2px solid var(--border);
+      border-radius: 50%;
+      background: none;
+      cursor: pointer;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .infinite-color-input::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    .infinite-color-input::-webkit-color-swatch {
+      border: none;
+      border-radius: 50%;
+    }
+
+    .infinite-color-input::-moz-color-swatch {
+      border: none;
+      border-radius: 50%;
+    }
+
     .modal {
       width: 100%;
       max-width: 420px;
@@ -1633,7 +1665,7 @@
           </svg>
         </div>
         <div>
-          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.9</span></div>
+          <div style="display:flex;align-items:center;gap:7px;"><h1>Müzik Çalar</h1><span style="font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);display:inline-block;">v3.13</span></div>
         </div>
       </div>
 
@@ -2160,12 +2192,12 @@
         canvas.height = 512;
         const ctx = canvas.getContext('2d');
 
-        let hash = 0;
-        const seed = (title || 'Ritim') + (artist || '');
-        for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
-        const h1 = Math.abs(hash) % 360;
-        const h2 = (h1 + 52) % 360;
-        const h3 = (h1 + 140) % 360;
+        const themeHex = (typeof state !== 'undefined' && state.accentColor) ? state.accentColor : '#0ea5e9';
+        const { r: tr, g: tg, b: tb } = hexToRgb(themeHex);
+        const { h: th } = rgbToHsl(tr, tg, tb);
+        const h1 = th;
+        const h2 = (th + 28) % 360;
+        const h3 = (th + 56) % 360;
         const letter = (title || 'R').trim().charAt(0).toUpperCase() || '♪';
         const s = ((styleIdx % ART_STYLES.length) + ART_STYLES.length) % ART_STYLES.length;
 
@@ -2752,6 +2784,17 @@
 
         safeLS.set('ritim_theme', state.theme);
         safeLS.set('ritim_accent', state.accentColor);
+        if (typeof getCurrentTrack === 'function') {
+          const curTr = getCurrentTrack();
+          if (curTr && !curTr.cover) {
+            const freshArt = getDisplayArtwork(curTr);
+            applyArtPresentation(curTr, freshArt);
+            if ($('miniArt')) $('miniArt').src = freshArt;
+          }
+        }
+        if (typeof renderTracks === 'function' && typeof state !== 'undefined' && state.tracks && state.tracks.length) {
+          renderTracks();
+        }
       }
 
       if (systemDarkQuery && systemDarkQuery.addEventListener) {
@@ -3598,7 +3641,7 @@
             title: tags.title,
             artist: tags.artist,
             album: tags.album,
-            cover: tags.cover || generateArtworkDataUrl(tags.title, tags.artist),
+            cover: tags.cover || '',
             duration: dur,
             favorite: false,
             mimeType: file.type || 'audio/mpeg',
@@ -3628,7 +3671,7 @@
         cancelBtn.textContent = cancelText;
         confirmBtn.classList.toggle('hidden', !!hideConfirm);
         const cleanup = () => {
-          $('modalBackdrop').classList.remove('open');
+          $('modalBackdrop').classList.remove('open', 'light-scrim');
           confirmBtn.classList.remove('hidden');
           confirmBtn.onclick = null;
           cancelBtn.onclick = null;
@@ -4392,6 +4435,17 @@
 
       // ---------- Events ----------
       function bindEvents() {
+        document.addEventListener('focusin', (e) => {
+          const el = e.target;
+          if (!el || !el.matches || !el.matches('input[type="text"], input[type="search"], input[type="number"], input[type="url"], input[type="email"], textarea')) return;
+          if (!el.value) return;
+          setTimeout(() => {
+            if (document.activeElement !== el) return;
+            try { el.select(); } catch {}
+            try { if (el.setSelectionRange && el.type !== 'number') el.setSelectionRange(0, el.value.length); } catch {}
+          }, 15);
+        });
+
         document.querySelectorAll('.tab-btn').forEach((b) => {
           b.addEventListener('click', () => switchTab(b.dataset.tab));
         });
@@ -4939,10 +4993,11 @@
               </div>
               <label style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--bg-card);border-radius:10px;border:1px solid var(--border);cursor:pointer;">
                 <span style="font-size:13px;font-weight:600;">Sonsuz Renk Seç (Özel)</span>
-                <input id="infiniteColorInput" type="color" value="${state.accentColor}" style="width:44px;height:32px;border:none;background:none;cursor:pointer;" />
+                <input id="infiniteColorInput" class="infinite-color-input" type="color" value="${state.accentColor}" />
               </label>
             </div>
-          `, () => {});
+          `, null, true, 'Kapat');
+          $('modalBackdrop').classList.add('light-scrim');
 
           $('modalBody').querySelectorAll('.mode-pick').forEach((b) => {
             b.addEventListener('click', () => {
@@ -5051,7 +5106,7 @@
 
         $('copyDiagBtn').addEventListener('click', async () => {
           const header = [
-            `Müzik Çalar Teşhis Raporu (v3.9)`,
+            `Müzik Çalar Teşhis Raporu (v3.13)`,
             `UA: ${navigator.userAgent}`,
             `canControlVolume=${canControlVolume} | crossfade=${state.crossfadeSec}s | liveAudioAnalysis=${state.liveAudioAnalysis}`,
             `queue=${state.queue.length} | currentIndex=${state.currentIndex} | repeat=${state.repeat} | shuffle=${state.shuffle}`,
@@ -5114,7 +5169,7 @@
             title: d.title,
             artist: d.artist,
             album: d.album,
-            cover: generateArtworkDataUrl(d.title, d.artist),
+            cover: '',
             duration: d.dur,
             favorite: false,
             mimeType: 'audio/wav',
@@ -5140,6 +5195,12 @@
         state.tracks = await dbGetAll('tracks');
         state.playlists = await dbGetAll('playlists');
         if (!state.tracks.length) await seedDemoTracks();
+        for (const tr of state.tracks) {
+          if (tr.album === 'Çevrimdışı Paket' && tr.cover) {
+            tr.cover = '';
+            await dbPut('tracks', tr);
+          }
+        }
 
         const savedView = safeLS.get('ritim_last_lib_view', 'all');
         const savedPlId = safeLS.get('ritim_last_playlist_id', '');
